@@ -89,6 +89,37 @@ const INGREDIENTS = {
   "ricotta": ["lactose"], "vermicelles": ["gluten"], "levure chimique": [],
 };
 
+// Rayons du supermarché, dans l'ordre où l'on parcourt un magasin. Sert à classer la liste de courses.
+const RAYONS = {
+  "Fruits et légumes": { icone: "🥕", ingredients: ["ail", "aubergine", "brocoli", "carotte", "céleri branche", "champignons",
+    "chou-fleur", "concombre", "courgette", "épinards", "haricots verts", "laitue", "navet", "oignon", "patate douce",
+    "petits pois", "poireau", "poivron", "pommes de terre", "potiron", "tomate", "citron", "pomme", "poire", "banane",
+    "persil", "coriandre", "basilic"] },
+  "Boucherie et poissonnerie": { icone: "🥩", ingredients: ["blanc de poulet", "cuisses de poulet", "escalope de dinde",
+    "boeuf haché", "boeuf à braiser", "boeuf à bouillir", "merguez", "pavé de saumon", "filet de cabillaud",
+    "filet de colin", "crevettes décortiquées"] },
+  "Crémerie et œufs": { icone: "🥚", ingredients: ["oeufs", "lait", "beurre", "crème fraîche", "fromage frais",
+    "fromage râpé", "parmesan", "mozzarella", "feta", "ricotta", "yaourt nature", "tofu ferme"] },
+  "Boulangerie et pâtes fraîches": { icone: "🥖", ingredients: ["pain", "pain pita", "feuilles de brick", "pâte brisée",
+    "gnocchis"] },
+  "Épicerie": { icone: "🥫", ingredients: ["riz", "riz rond", "pâtes", "petites pâtes", "semoule", "boulgour", "quinoa",
+    "polenta", "farine", "flocons d'avoine", "nouilles", "vermicelles", "feuilles de lasagne", "chapelure",
+    "lentilles corail", "lentilles vertes", "pois chiches en conserve", "haricots rouges en conserve",
+    "haricots blancs en conserve", "tomates concassées", "maïs", "olives noires", "thon en conserve"] },
+  "Huiles, condiments et sucré": { icone: "🫒", ingredients: ["huile d'olive", "huile de sésame", "tahini", "sauce soja",
+    "bouillon de légumes", "bouillon de boeuf", "lait de coco", "noix de coco râpée", "amandes en poudre",
+    "pignons de pin", "cacao non sucré", "sucre", "dattes", "levure de boulanger", "levure chimique"] },
+  "Épices et herbes": { icone: "🌿", ingredients: ["cannelle", "cumin", "curcuma", "curry doux", "paprika", "ras el hanout",
+    "harissa", "herbes de Provence"] },
+};
+
+function rayonDe(nomIngredient) {
+  for (const [rayon, { ingredients }] of Object.entries(RAYONS)) {
+    if (ingredients.includes(nomIngredient)) return rayon;
+  }
+  return "Autres";
+}
+
 // Allergènes d'une recette : réunion de ceux de ses ingrédients. Un ingrédient absent du catalogue
 // est traité comme dangereux (tous les allergènes) : la recette est alors écartée pour tout foyer concerné.
 function allergenesDeRecette(recette) {

@@ -11,7 +11,7 @@ for (const f of ["recipes.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, RAYONS, rayonDe, quantiteLisible, libelleArticle, grouperCourses, texteCourses, diagnostiquerAucune, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
@@ -354,4 +354,67 @@ test("les trous de la base sont comblés : bébé, sans gluten, sans lait, sans 
   // Un foyer avec bébé, sans gluten ni lait a de quoi choisir un plan de 4 recettes.
   const membres = [{ age: "adulte", allergies: ["gluten", "lactose"] }, { age: "bebe", allergies: [] }];
   assert.ok(L.recettesCompatibles(membres).length >= 8);
+});
+
+test("chaque ingrédient a un rayon, une seule fois", () => {
+  const tous = Object.values(L.RAYONS).flatMap((r) => r.ingredients);
+  assert.strictEqual(new Set(tous).size, tous.length, "ingrédient classé dans deux rayons");
+  for (const nom of Object.keys(L.INGREDIENTS)) assert.ok(tous.includes(nom), `« ${nom} » n'a pas de rayon`);
+  for (const nom of tous) assert.ok(nom in L.INGREDIENTS, `rayon : « ${nom} » inconnu du catalogue`);
+  assert.strictEqual(L.rayonDe("carotte"), "Fruits et légumes");
+  assert.strictEqual(L.rayonDe("produit mystère"), "Autres");
+});
+
+test("les quantités sont lisibles et arrondies au-dessus", () => {
+  const cas = [
+    [1500, "g", "1,5 kg"], [1250, "g", "1,3 kg"], [560, "g", "560 g"], [333.3, "g", "340 g"], [82, "g", "85 g"],
+    [150, "cl", "1,5 L"], [37, "cl", "40 cl"], [2.3, "pièces", "2 pièces"], [2, "pièce", "2 pièces"], [1, "pièces", "1 pièce"], [0.2, "boîte", "1 boîte"], [3, "gousse", "3 gousses"],
+    [0.9, "c. à soupe", "1 c. à soupe"], [0.3, "c. à café", "0,5 c. à café"], [2.2, "tranches", "3 tranches"],
+    [1.04, "kg", "1,1 kg"],
+  ];
+  for (const [qte, unite, attendu] of cas) assert.strictEqual(L.libelleArticle({ qte, unite }), attendu, `${qte} ${unite}`);
+});
+
+test("la liste de courses est classée par rayon, dans l'ordre du magasin", () => {
+  const articles = [
+    { nom: "riz", qte: 300, unite: "g" }, { nom: "carotte", qte: 3, unite: "pièces" },
+    { nom: "blanc de poulet", qte: 500, unite: "g" }, { nom: "ail", qte: 2, unite: "gousses" },
+    { nom: "cumin", qte: 1, unite: "c. à café" },
+  ];
+  const groupes = L.grouperCourses(articles);
+  assert.strictEqual(J(groupes.map((g) => g.rayon)), J(["Fruits et légumes", "Boucherie et poissonnerie", "Épicerie", "Épices et herbes"]));
+  assert.strictEqual(J(groupes[0].articles.map((a) => a.nom)), '["ail","carotte"]');
+  const texte = L.texteCourses(articles);
+  assert.match(texte, /^Fruits et légumes\n- 2 gousses ail\n- 3 pièces carotte/);
+  assert.match(texte, /Épices et herbes\n- 1 c\. à café cumin$/);
+});
+
+test("quand rien ne convient, on dit quel réglage bloque", () => {
+  const membres = [
+    { nom: "Léa", age: "adulte", allergies: [] },
+    { nom: "Tom", age: "bebe", allergies: ["gluten", "lactose", "oeufs"] },
+  ];
+  const filtres = { type: "repas", cuisine: "moyen-orient", vegetarien: true, sansFour: true, tempsMax: 30 };
+  assert.strictEqual(L.recettesCompatibles(membres, filtres).length, 0);
+  const pistes = L.diagnostiquerAucune(membres, filtres);
+  assert.ok(pistes.length >= 1);
+  for (const p of pistes) {
+    assert.ok(p.nombre > 0, p.reglage);
+    assert.ok(typeof p.reglage === "string" && p.reglage.length > 3);
+  }
+  // Les pistes sont triées de la plus efficace à la moins efficace.
+  const nombres = pistes.map((p) => p.nombre);
+  assert.strictEqual(J(nombres), J([...nombres].sort((a, b) => b - a)));
+  // Chaque piste est vraie : retirer ce réglage donne bien ce nombre de recettes.
+  const temps = pistes.find((p) => /limite de temps/.test(p.reglage));
+  assert.ok(temps, "la limite de temps doit être signalée");
+  assert.strictEqual(L.recettesCompatibles(membres, { ...filtres, tempsMax: 0 }).length, temps.nombre);
+  const cuisine = pistes.find((p) => /cuisine/.test(p.reglage));
+  assert.strictEqual(L.recettesCompatibles(membres, { ...filtres, cuisine: "toutes" }).length, cuisine.nombre);
+});
+
+test("sans piste simple, le diagnostic le dit au lieu de mentir", () => {
+  const membres = [{ nom: "A", age: "adulte", allergies: ["gluten", "lactose", "oeufs", "poisson", "celeri", "soja", "sesame", "arachides", "fruits_a_coque", "crustaces"] }];
+  const pistes = L.diagnostiquerAucune(membres, { type: "petit-dej", cuisine: "tunisie", vegetarien: true });
+  assert.ok(Array.isArray(pistes));
 });

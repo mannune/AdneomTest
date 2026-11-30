@@ -2,6 +2,7 @@
 // Données stockées localement dans le navigateur (localStorage).
 
 const CLE_STOCKAGE = "batchcooking-v1";
+const CLE_COCHES = "batchcooking-courses-v1";
 
 const NB_ADULTES_PAR_DEFAUT = 2;
 const MAX_NOM = 20;
@@ -28,11 +29,14 @@ const APPAREILS_PAR_DEFAUT = ["plaques", "four"];
 // Appareils qui permettent de cuire une recette normalement faite sur les plaques.
 const REMPLACANTS_PLAQUES = ["plaques", "cocotte_minute", "mijoteuse", "robot_cuiseur"];
 
+let derniereListeCourses = [];
+
 const etat = {
   foyer: foyerParDefaut(), // { adultes: [{ nom, allergies }], enfants: [{ nom, age, allergies }] }
   membres: [], // dérivé du foyer : { id, age (groupe), ageAns, allergies: [] }
   frigo: [],   // noms d'ingrédients disponibles
   appareils: [...APPAREILS_PAR_DEFAUT],
+  coches: new Set(), // articles de la liste de courses déjà cochés
 };
 
 // ---------- Utilitaires ----------
@@ -446,6 +450,76 @@ function supprimerIngredient(index) {
   afficherFrigo();
 }
 
+// Quand rien ne convient : on teste chaque réglage séparément pour dire ce qui bloque.
+function diagnostiquerAucune(membres, filtres) {
+  const nb = (m, f) => recettesCompatibles(m, f).length;
+  const pistes = [];
+  const reglages = [
+    ["le filtre « Végétarien »", filtres.vegetarien, { ...filtres, vegetarien: false }],
+    ["le filtre « Sans four »", filtres.sansFour, { ...filtres, sansFour: false }],
+    ["la limite de temps", filtres.tempsMax, { ...filtres, tempsMax: 0 }],
+    ["le choix de la cuisine", filtres.cuisine && filtres.cuisine !== "toutes", { ...filtres, cuisine: "toutes" }],
+    ["le type de plat", (filtres.type || "repas") !== "tout", { ...filtres, type: "tout" }],
+    ["la limite due à vos appareils", filtres.appareils, { ...filtres, appareils: undefined }],
+  ];
+  for (const [nom, actif, assoupli] of reglages) {
+    if (!actif) continue;
+    const n = nb(membres, assoupli);
+    if (n > 0) pistes.push({ reglage: nom, nombre: n });
+  }
+  membres.forEach((m, i) => {
+    if (!m.allergies.length) return;
+    const sans = membres.map((x, j) => (j === i ? { ...x, allergies: [] } : x));
+    const n = nb(sans, filtres);
+    if (n > 0) pistes.push({ reglage: `les intolérances de ${m.nom}`, nombre: n });
+  });
+  return pistes.sort((x, y) => y.nombre - x.nombre);
+}
+
+// Quantités d'achat arrondies de façon pratique : on arrondit au-dessus pour ne pas manquer.
+// 333 g -> 340 g ; 1500 g -> 1,5 kg ; 150 cl -> 1,5 L ; 0,9 c. à soupe -> 1 c. à soupe.
+function quantiteLisible(qte, unite) {
+  if (unite === "g") {
+    if (qte >= 1000) return { qte: Math.ceil(qte / 100) / 10, unite: "kg" };
+    return { qte: qte >= 100 ? Math.ceil(qte / 10) * 10 : Math.ceil(qte / 5) * 5, unite };
+  }
+  if (unite === "cl") {
+    if (qte >= 100) return { qte: Math.ceil(qte / 10) / 10, unite: "L" };
+    return { qte: Math.ceil(qte / 5) * 5, unite };
+  }
+  if (unite === "kg" || unite === "L") return { qte: Math.ceil(qte * 10) / 10, unite };
+  if (unite === "tranches") return { qte: Math.max(1, Math.ceil(qte)), unite };
+  if (/^c\. à (soupe|café)$/.test(unite)) return { qte: Math.max(0.5, Math.round(qte * 2) / 2), unite };
+  return { qte, unite };
+}
+
+function libelleArticle(a) {
+  const q = quantiteLisible(a.qte, a.unite);
+  const valeur = formaterQuantite(q.qte, q.unite);
+  // Accord de l'unité : 1 pièce, 2 pièces.
+  const unite = UNITES_COMPTABLES.test(q.unite) ? q.unite.replace(/s$/, "") + (Number(valeur) > 1 ? "s" : "") : q.unite;
+  return `${valeur} ${unite}`.trim();
+}
+
+// Liste de courses classée par rayon, dans l'ordre du magasin.
+function grouperCourses(articles) {
+  const groupes = new Map(Object.keys(RAYONS).map((r) => [r, []]));
+  for (const a of articles) {
+    const rayon = rayonDe(a.nom);
+    if (!groupes.has(rayon)) groupes.set(rayon, []);
+    groupes.get(rayon).push(a);
+  }
+  return [...groupes.entries()]
+    .filter(([, liste]) => liste.length)
+    .map(([rayon, liste]) => ({ rayon, articles: liste.sort((x, y) => x.nom.localeCompare(y.nom, "fr")) }));
+}
+
+function texteCourses(articles) {
+  return grouperCourses(articles)
+    .map((g) => [g.rayon, ...g.articles.map((a) => `- ${libelleArticle(a)} ${a.nom}`)].join("\n"))
+    .join("\n\n");
+}
+
 // ---------- Plan ----------
 
 // Recettes compatibles avec les intolérances et les âges du foyer, puis avec les filtres choisis.
@@ -588,9 +662,17 @@ function genererPlan() {
     return;
   }
 
-  const compatibles = recettesCompatibles(etat.membres, lireFiltres());
+  const filtres = lireFiltres();
+  const compatibles = recettesCompatibles(etat.membres, filtres);
   if (compatibles.length === 0) {
-    zone.innerHTML = '<p class="alerte">Aucune recette ne convient à toutes les intolérances, tranches d’âge et filtres choisis. Essayez d’assouplir les filtres.</p>';
+    const pistes = diagnostiquerAucune(etat.membres, filtres);
+    zone.innerHTML = `<div class="vide-plan">
+      <p class="alerte">Aucune recette ne convient à tout le monde avec ces réglages.</p>
+      ${pistes.length
+        ? `<p>Ce qui bloque, par ordre d'efficacité :</p><ul>${pistes.map((p) =>
+            `<li>En retirant <strong>${echapper(p.reglage)}</strong> : ${p.nombre} recette${p.nombre > 1 ? "s" : ""} possible${p.nombre > 1 ? "s" : ""}</li>`).join("")}</ul>`
+        : "<p>Retirer un seul réglage ne suffit pas : essayez d'en assouplir plusieurs à la fois.</p>"}
+    </div>`;
     return;
   }
 
@@ -625,8 +707,8 @@ function genererPlan() {
 
     const lignes = r.ingredients.map((ing) => {
       const dispo = estDisponible(ing.nom, etat.frigo);
-      const qte = formaterQuantite(ing.qte * coefficient, ing.unite);
-      return `<li class="${dispo ? "ok" : ""}">${dispo ? "✓" : "○"} ${echapper(qte)} ${echapper(ing.unite)} ${echapper(ing.nom)}${dispo ? "" : " <em>(à acheter)</em>"}</li>`;
+      const quantite = libelleArticle({ qte: ing.qte * coefficient, unite: ing.unite });
+      return `<li class="${dispo ? "ok" : ""}">${dispo ? "✓" : "○"} ${echapper(quantite)} ${echapper(ing.nom)}${dispo ? "" : " <em>(à acheter)</em>"}</li>`;
     }).join("");
 
     const etapes = r.etapes.map((e) => `<li>${echapper(e)}</li>`).join("");
@@ -640,22 +722,28 @@ function genererPlan() {
       notes.push("Bébé dans le foyer : prélever sa portion avant l'assaisonnement et la mixer si besoin.");
     }
 
+    const badges = [
+      r.cuisine ? CUISINES[r.cuisine] : "",
+      r.vegetarien ? "Végétarien" : "",
+      `Préparation ${r.prep} min`,
+      r.cuisson ? `Cuisson ${r.cuisson} min` : "Sans cuisson",
+      r.four ? "Four" : "",
+    ].filter(Boolean).map((b) => `<span class="badge">${echapper(b)}</span>`).join("");
     return `
-      <div class="recette">
+      <article class="recette-carte">
         <h3>${echapper(r.nom)}</h3>
-        <div class="discret">${r.cuisine ? echapper(CUISINES[r.cuisine]) + " · " : ""}${r.vegetarien ? "Végétarien · " : ""}Préparation ${r.prep} min${r.cuisson ? " · cuisson " + r.cuisson + " min" : " · sans cuisson"}${r.four ? " · four" : ""}</div>
+        <div class="badges">${badges}</div>
         <div class="discret">Pour ${formaterQuantite(portionsNecessaires)} portions · couvre ${repasCouverts} repas · ${formaterQuantite(analyse.score * 100)} % des ingrédients déjà au frigo</div>
         <ul class="ingredients">${lignes}</ul>
         <ol>${etapes}</ol>
-        ${notes.map((n) => `<p class="discret">${echapper(n)}</p>`).join("")}
-      </div>`;
+        ${notes.map((n) => `<p class="note">${echapper(n)}</p>`).join("")}
+      </article>`;
   }).join("");
 
-  const courses = [...liste.values()]
-    .sort((a, b) => a.nom.localeCompare(b.nom, "fr"))
-    .map((i) => `<li><span>${echapper(formaterQuantite(i.qte, i.unite))} ${echapper(i.unite)} ${echapper(i.nom)}</span></li>`)
-    .join("");
-
+  const articles = [...liste.values()];
+  derniereListeCourses = articles;
+  etat.coches = new Set(); // nouveau plan : on repart d'une liste vierge
+  sauvegarderCoches();
   const exclues = RECETTES.length - compatibles.length;
 
   const session = planifierSession(choisies.map((x) => x.recette), etat.appareils);
@@ -664,20 +752,110 @@ function genererPlan() {
     .join("");
 
   zone.innerHTML = `
-    <div class="recette">
-      <h2>Recettes de la semaine</h2>
-      <p class="discret">Foyer : ${etat.membres.length} personne(s), équivalent ${formaterQuantite(facteurFoyer)} adulte(s). ${resumeAllergies(etat.membres) ? "Intolérances prises en compte : " + echapper(resumeAllergies(etat.membres)) + ". " : ""}${exclues > 0 ? exclues + " recette(s) écartée(s) (intolérances, âges, appareils ou filtres)." : ""}</p>
-      ${html}
+    <div class="tuiles">
+      <div class="tuile"><strong>${choisies.length}</strong><span>recette${choisies.length > 1 ? "s" : ""}</span></div>
+      <div class="tuile"><strong>${repasCouverts}</strong><span>repas chacune</span></div>
+      <div class="tuile"><strong>~${session.dureeTotale}</strong><span>minutes</span></div>
+      <div class="tuile"><strong>${articles.length}</strong><span>article${articles.length > 1 ? "s" : ""} à acheter</span></div>
     </div>
-    <div class="recette">
-      <h2>Déroulé de la session</h2>
-      <p class="discret">Environ ${session.dureeTotale} min au total, dont ${session.presence} min de préparation à votre poste.</p>
-      <ul class="liste deroule">${deroule}</ul>
+    <p class="discret">Foyer : ${etat.membres.length} personne(s), équivalent ${formaterQuantite(facteurFoyer)} adulte(s). ${resumeAllergies(etat.membres) ? "Intolérances prises en compte : " + echapper(resumeAllergies(etat.membres)) + ". " : ""}${exclues > 0 ? exclues + " recette(s) écartée(s) (intolérances, âges, appareils ou filtres)." : ""}</p>
+    <h2>Mes recettes</h2>
+    ${html}
+    <h2>Déroulé de la session</h2>
+    <p class="discret">Environ ${session.dureeTotale} min au total, dont ${session.presence} min de préparation à votre poste.</p>
+    <ul class="liste deroule">${deroule}</ul>
+    <h2>Liste de courses</h2>
+    ${htmlCourses(articles)}`;
+  majProgresCourses();
+}
+
+// ---------- Liste de courses cochable ----------
+
+function cleArticle(a) {
+  return normaliser(a.nom) + "|" + a.unite;
+}
+
+function sauvegarderCoches() {
+  try {
+    localStorage.setItem(CLE_COCHES, JSON.stringify([...etat.coches]));
+  } catch (e) {}
+}
+
+function chargerCoches() {
+  try {
+    const brut = JSON.parse(localStorage.getItem(CLE_COCHES) || "[]");
+    etat.coches = new Set(Array.isArray(brut) ? brut.filter((x) => typeof x === "string") : []);
+  } catch (e) {
+    etat.coches = new Set();
+  }
+}
+
+function htmlCourses(articles) {
+  if (articles.length === 0) return '<p class="ok">Rien à acheter : le frigo couvre tout le plan.</p>';
+  const groupes = grouperCourses(articles).map((g) => `
+    <section class="rayon">
+      <h3>${echapper((RAYONS[g.rayon] ? RAYONS[g.rayon].icone + " " : "") + g.rayon)}</h3>
+      <ul class="articles">${g.articles.map((a) => `
+        <li><label class="article">
+          <input type="checkbox" data-course="${echapper(cleArticle(a))}" ${etat.coches.has(cleArticle(a)) ? "checked" : ""}>
+          <span class="nom">${echapper(a.nom)}</span>
+          <span class="qte">${echapper(libelleArticle(a))}</span>
+        </label></li>`).join("")}
+      </ul>
+    </section>`).join("");
+  return `
+    <div class="courses-barre">
+      <span id="courses-progres"></span>
+      <div class="ligne">
+        <button type="button" class="petit" id="btn-copier-courses">Copier</button>
+        <button type="button" class="petit" id="btn-decocher">Tout décocher</button>
+      </div>
     </div>
-    <div class="recette">
-      <h2>Liste de courses</h2>
-      ${courses ? `<ul class="liste">${courses}</ul>` : '<p class="ok">Rien à acheter : le frigo couvre tout le plan.</p>'}
-    </div>`;
+    <div class="barre-progres"><div id="barre-progres-remplie"></div></div>
+    ${groupes}`;
+}
+
+function majProgresCourses() {
+  const total = derniereListeCourses.length;
+  const faits = derniereListeCourses.filter((a) => etat.coches.has(cleArticle(a))).length;
+  const texte = document.getElementById("courses-progres");
+  if (!texte) return;
+  texte.textContent = faits === total ? "Tout est dans le caddie ✓" : `${faits} / ${total} dans le caddie`;
+  document.getElementById("barre-progres-remplie").style.width = (total ? (faits / total) * 100 : 0) + "%";
+}
+
+async function copierCourses() {
+  const bouton = document.getElementById("btn-copier-courses");
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(texteCourses(derniereListeCourses));
+    ok = true;
+  } catch (e) {
+    ok = false;
+  }
+  bouton.textContent = ok ? "Copié !" : "Échec de la copie";
+  setTimeout(() => { bouton.textContent = "Copier"; }, 1800);
+}
+
+function initCourses() {
+  const zone = document.getElementById("resultat-plan");
+  zone.addEventListener("change", (e) => {
+    const cle = e.target.dataset && e.target.dataset.course;
+    if (cle === undefined) return;
+    if (e.target.checked) etat.coches.add(cle);
+    else etat.coches.delete(cle);
+    sauvegarderCoches();
+    majProgresCourses();
+  });
+  zone.addEventListener("click", (e) => {
+    if (e.target.id === "btn-copier-courses") copierCourses();
+    if (e.target.id === "btn-decocher") {
+      etat.coches = new Set();
+      sauvegarderCoches();
+      for (const c of zone.querySelectorAll("input[data-course]")) c.checked = false;
+      majProgresCourses();
+    }
+  });
 }
 
 // ---------- Initialisation ----------
@@ -690,6 +868,8 @@ function construireFiltreCuisine() {
 
 function init() {
   charger();
+  chargerCoches();
+  initCourses();
   construireFiltreCuisine();
   etat.foyer = foyerValide(etat.foyer);
   etat.membres = membresDepuisFoyer(etat.foyer);

@@ -104,6 +104,32 @@
     details.menu .options input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
 
     .minute { display: inline-block; min-width: 4.2em; font-weight: 600; color: var(--accent); }
+    .tuiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+    .tuile { background: var(--accent-doux); border-radius: 12px; padding: 10px 4px; text-align: center; }
+    .tuile strong { display: block; font-size: 1.3rem; }
+    .tuile span { font-size: 0.72rem; color: var(--gris); }
+    .recette-carte { border: 1px solid var(--bord); border-radius: 14px; padding: 14px; margin: 12px 0; background: var(--fond); }
+    .recette-carte h3 { margin: 0 0 6px; font-size: 1.05rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .recette-carte ol { padding-left: 22px; }
+    .recette-carte ol li { margin-bottom: 4px; }
+    .recette-carte ul.ingredients { list-style: none; padding: 0; margin: 8px 0; }
+    .recette-carte ul.ingredients li { padding: 3px 0; }
+    .note { background: var(--accent-doux); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; margin: 6px 0 0; }
+    .deroule li { justify-content: flex-start; align-items: flex-start; gap: 12px; }
+    .courses-barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-weight: 600; }
+    .barre-progres { height: 8px; border-radius: 999px; background: var(--bord); overflow: hidden; margin-bottom: 8px; }
+    #barre-progres-remplie { height: 100%; width: 0; background: var(--vert); transition: width .2s; }
+    .rayon { margin-top: 14px; }
+    .rayon h3 { font-size: 0.95rem; margin: 0 0 4px; padding-bottom: 4px; border-bottom: 2px solid var(--accent-doux); }
+    ul.articles { list-style: none; margin: 0; padding: 0; }
+    label.article { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 4px; border-bottom: 1px solid var(--bord); color: var(--texte); cursor: pointer; font-size: 1rem; }
+    label.article input { width: 22px; height: 22px; flex: none; }
+    label.article .nom { flex: 1; }
+    label.article .qte { color: var(--gris); white-space: nowrap; font-size: 0.9rem; }
+    label.article input:checked ~ .nom, label.article input:checked ~ .qte { text-decoration: line-through; opacity: 0.5; }
+    .vide-plan ul { padding-left: 20px; }
+    #resultat-plan h2 { margin-top: 22px; }
     .ok { color: var(--vert); }
     .alerte { color: var(--accent); font-weight: 600; }
     .vide { color: var(--gris); font-style: italic; }
