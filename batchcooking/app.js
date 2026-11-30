@@ -234,6 +234,91 @@ function changerEnfants(delta) {
 
 // ---------- Frigo ----------
 
+// Ce que l'on trouve dans la plupart des foyers. Les noms sont ceux des recettes,
+// pour que cocher un produit soit pris en compte dans le plan et la liste de courses.
+const GARDE_MANGER = [
+  { categorie: "Légumes", ouvert: true, items: ["oignon", "ail", "carotte", "pommes de terre", "courgette", "tomate",
+    "poivron", "poireau", "champignons", "épinards", "chou-fleur", "patate douce", "aubergine", "concombre",
+    "potiron", "navet", "petits pois", "laitue"] },
+  { categorie: "Fruits", items: ["pomme", "poire", "citron"] },
+  { categorie: "Féculents", ouvert: true, items: ["riz", "pâtes", "semoule", "boulgour", "farine", "flocons d'avoine",
+    "nouilles", "chapelure", "pain"] },
+  { categorie: "Viandes, poissons, œufs", items: ["oeufs", "blanc de poulet", "cuisses de poulet", "boeuf haché",
+    "thon en conserve", "tofu ferme"] },
+  { categorie: "Légumineuses et conserves", items: ["lentilles vertes", "lentilles corail", "pois chiches en conserve",
+    "haricots rouges en conserve", "haricots blancs en conserve", "tomates concassées", "maïs", "olives noires"] },
+  { categorie: "Produits laitiers", items: ["lait", "beurre", "crème fraîche", "fromage râpé", "yaourt nature",
+    "parmesan", "mozzarella", "feta"] },
+  { categorie: "Épicerie et condiments", items: ["huile d'olive", "lait de coco", "sauce soja", "sucre", "cannelle"] },
+  { categorie: "Épices et herbes", items: ["cumin", "curry doux", "curcuma", "paprika", "ras el hanout", "harissa",
+    "persil", "coriandre", "basilic"] },
+];
+
+// Les indispensables : de quoi démarrer en un clic.
+const BASIQUES = ["oignon", "ail", "carotte", "pommes de terre", "riz", "pâtes", "farine", "oeufs", "lait",
+  "beurre", "huile d'olive", "tomates concassées", "citron"];
+
+function estDansFrigo(nom) {
+  return etat.frigo.some((f) => normaliser(f) === normaliser(nom));
+}
+
+function basculerIngredient(nom) {
+  if (estDansFrigo(nom)) etat.frigo = etat.frigo.filter((f) => normaliser(f) !== normaliser(nom));
+  else etat.frigo.push(nom);
+  sauvegarder();
+  afficherFrigo();
+}
+
+function construireGardeManger() {
+  const zone = document.getElementById("garde-manger");
+  zone.replaceChildren(...GARDE_MANGER.map((groupe) => {
+    const details = document.createElement("details");
+    details.className = "menu";
+    details.open = Boolean(groupe.ouvert);
+    details.dataset.categorie = groupe.categorie;
+    const resume = document.createElement("summary");
+    details.append(resume);
+    const puces = document.createElement("div");
+    puces.className = "puces-choix";
+    for (const nom of groupe.items) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "puce-choix";
+      b.dataset.ingredient = nom;
+      b.textContent = nom;
+      b.addEventListener("click", () => basculerIngredient(nom));
+      puces.append(b);
+    }
+    details.append(puces);
+    return details;
+  }));
+}
+
+function majGardeManger() {
+  for (const details of document.querySelectorAll("#garde-manger details")) {
+    const groupe = GARDE_MANGER.find((g) => g.categorie === details.dataset.categorie);
+    let n = 0;
+    for (const b of details.querySelectorAll("button")) {
+      const choisi = estDansFrigo(b.dataset.ingredient);
+      b.setAttribute("aria-pressed", String(choisi));
+      if (choisi) n++;
+    }
+    details.querySelector("summary").textContent = `${groupe.categorie} (${n}/${groupe.items.length})`;
+  }
+}
+
+function cocherBasiques() {
+  for (const nom of BASIQUES) if (!estDansFrigo(nom)) etat.frigo.push(nom);
+  sauvegarder();
+  afficherFrigo();
+}
+
+function toutEffacerFrigo() {
+  etat.frigo = [];
+  sauvegarder();
+  afficherFrigo();
+}
+
 function afficherFrigo() {
   const ul = document.getElementById("liste-frigo");
   if (etat.frigo.length === 0) {
@@ -247,6 +332,10 @@ function afficherFrigo() {
         </li>`)
       .join("");
   }
+  majGardeManger();
+  document.getElementById("frigo-nb").textContent = etat.frigo.length
+    ? `${etat.frigo.length} ingrédient${etat.frigo.length > 1 ? "s" : ""} disponible${etat.frigo.length > 1 ? "s" : ""}`
+    : "";
   remplirSuggestions();
 }
 
@@ -528,6 +617,7 @@ function init() {
   etat.membres = membresDepuisFoyer(etat.foyer);
   construireCasesAllergies();
   construireCasesAppareils();
+  construireGardeManger();
   afficherFoyer();
   afficherFrigo();
 
@@ -553,6 +643,8 @@ function init() {
     etat.foyer.allergies = [...document.querySelectorAll('input[name="allergie"]:checked')].map((c) => c.value);
     majFoyer();
   });
+  document.getElementById("frigo-basiques").addEventListener("click", cocherBasiques);
+  document.getElementById("frigo-vider").addEventListener("click", toutEffacerFrigo);
   document.getElementById("form-ingredient").addEventListener("submit", ajouterIngredient);
   document.getElementById("btn-generer").addEventListener("click", genererPlan);
 

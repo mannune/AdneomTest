@@ -11,7 +11,7 @@ for (const f of ["recipes.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
@@ -264,4 +264,24 @@ test("les conseils d'appareils sont pertinents", () => {
 test("les appareils du générateur IA et de l'app classique sont les mêmes", () => {
   const { USTENSILES } = require("../server.js");
   assert.strictEqual(JSON.stringify(Object.keys(L.APPAREILS)), JSON.stringify(Object.keys(USTENSILES)));
+});
+
+test("la liste du garde-manger est cohérente avec les recettes", () => {
+  const tous = L.GARDE_MANGER.flatMap((g) => g.items);
+  assert.ok(tous.length >= 60, `${tous.length} produits`);
+  assert.strictEqual(new Set(tous.map((n) => L.normaliser(n))).size, tous.length, "doublon dans la liste");
+  const ingredients = L.RECETTES.flatMap((r) => r.ingredients.map((i) => i.nom));
+  for (const nom of tous) {
+    // Chaque produit doit servir : au moins une recette l'utilise, sinon cocher ne change rien.
+    assert.ok(ingredients.some((i) => L.estDisponible(i, [nom])), `"${nom}" n'est utilisé par aucune recette`);
+  }
+  for (const b of L.BASIQUES) assert.ok(tous.includes(b), `indispensable inconnu : ${b}`);
+  for (const g of L.GARDE_MANGER) assert.ok(g.items.length >= 3, g.categorie);
+});
+
+test("cocher les indispensables améliore la couverture du frigo", () => {
+  const foyer = [membre("adulte")];
+  const meilleur = (frigo) => Math.max(...L.recettesCompatibles(foyer).map((r) => L.analyserRecette(r, frigo).score));
+  assert.strictEqual(meilleur([]), 0);
+  assert.ok(meilleur(L.BASIQUES) >= 0.5, "les indispensables couvrent au moins la moitié d'une recette");
 });

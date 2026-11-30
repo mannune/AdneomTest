@@ -84,6 +84,14 @@
     .stepper { display: flex; align-items: center; gap: 12px; }
     .stepper output { min-width: 1.5em; text-align: center; font-size: 1.2rem; font-weight: 600; }
     .stepper button { width: 44px; height: 44px; font-size: 1.3rem; }
+    #garde-manger { margin-top: 12px; }
+    #garde-manger details { border: 1px solid var(--bord); border-radius: 8px; margin-bottom: 8px; background: var(--fond); }
+    #garde-manger summary { padding: 12px; cursor: pointer; font-weight: 600; }
+    .puces-choix { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 12px; }
+    .puce-choix { padding: 8px 12px; border: 1px dashed var(--bord); border-radius: 999px; background: transparent;
+      color: var(--texte); font: inherit; font-size: 0.9rem; cursor: pointer; }
+    .puce-choix[aria-pressed="true"] { background: var(--accent-doux); border: 1px solid var(--accent); font-weight: 600; }
+    .puce-choix[aria-pressed="true"]::before { content: "✓ "; color: var(--vert); }
     .age-enfant { margin-top: 4px; }
     .minute { display: inline-block; min-width: 4.2em; font-weight: 600; color: var(--accent); }
     .ok { color: var(--vert); }
@@ -135,6 +143,13 @@
     <!-- FRIGO -->
     <section id="onglet-frigo" class="carte" hidden>
       <h2>Ce que j'ai dans le frigo et le placard</h2>
+      <p class="discret">Touchez les produits que vous avez chez vous. Ils sont pris en compte dans le plan et la liste de courses.</p>
+      <div class="ligne">
+        <button type="button" class="petit" id="frigo-basiques">Cocher les indispensables</button>
+        <button type="button" class="petit" id="frigo-vider">Tout effacer</button>
+      </div>
+      <div id="garde-manger"></div>
+      <h3>Un autre produit ?</h3>
       <form id="form-ingredient">
         <div class="ligne">
           <div>
@@ -146,6 +161,7 @@
         <button class="principal" type="submit">Ajouter au frigo</button>
       </form>
       <h3>Disponible</h3>
+      <p class="discret" id="frigo-nb"></p>
       <ul class="liste" id="liste-frigo"></ul>
     </section>
 
