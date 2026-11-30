@@ -3,8 +3,14 @@
 
 const CLE_STOCKAGE = "batchcooking-v1";
 
+const FOYER_PAR_DEFAUT = { adultes: 2, enfants: [], allergies: [] };
+const AGE_ENFANT_PAR_DEFAUT = 6;
+const MAX_ADULTES = 6;
+const MAX_ENFANTS = 8;
+
 const etat = {
-  membres: [], // { id, nom, age, allergies: [] }
+  foyer: { adultes: 2, enfants: [], allergies: [] }, // enfants : liste d'âges en années
+  membres: [], // dérivé du foyer : { id, age (groupe), ageAns, allergies: [] }
   frigo: [],   // noms d'ingrédients disponibles
 };
 
@@ -52,7 +58,7 @@ function estDisponible(nomIngredient, frigo) {
 
 function sauvegarder() {
   try {
-    localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat));
+    localStorage.setItem(CLE_STOCKAGE, JSON.stringify({ foyer: etat.foyer, frigo: etat.frigo }));
   } catch (e) {
     // Stockage indisponible (navigation privée, etc.) : l'app reste utilisable.
   }
@@ -63,7 +69,11 @@ function charger() {
     const brut = localStorage.getItem(CLE_STOCKAGE);
     if (!brut) return;
     const donnees = JSON.parse(brut);
-    if (Array.isArray(donnees.membres)) etat.membres = donnees.membres;
+    if (donnees.foyer && typeof donnees.foyer === "object") {
+      etat.foyer = foyerValide(donnees.foyer);
+    } else if (Array.isArray(donnees.membres)) {
+      etat.foyer = foyerDepuisAnciensMembres(donnees.membres); // ancien format (un membre par fiche)
+    }
     if (Array.isArray(donnees.frigo)) etat.frigo = donnees.frigo;
   } catch (e) {
     // Données corrompues : on repart de zéro.
@@ -83,57 +93,112 @@ function afficherOnglet(nom) {
 
 // ---------- Foyer ----------
 
+// Tranche d'âge utilisée pour filtrer les recettes et calculer les portions.
+function groupeAge(ans) {
+  if (ans < 3) return "bebe";
+  if (ans < 13) return "enfant";
+  if (ans < 18) return "ado";
+  return "adulte";
+}
+
+function libelleAge(ans) {
+  if (ans < 1) return "Moins d'1 an";
+  return ans + (ans === 1 ? " an" : " ans");
+}
+
+function foyerValide(f) {
+  const entier = (v, min, max, defaut) => (Number.isInteger(v) && v >= min && v <= max ? v : defaut);
+  return {
+    adultes: entier(f.adultes, 0, MAX_ADULTES, FOYER_PAR_DEFAUT.adultes),
+    enfants: (Array.isArray(f.enfants) ? f.enfants : [])
+      .slice(0, MAX_ENFANTS)
+      .map((a) => entier(a, 0, 17, AGE_ENFANT_PAR_DEFAUT)),
+    allergies: (Array.isArray(f.allergies) ? f.allergies : []).filter((k) => k in ALLERGENES),
+  };
+}
+
+// Membres "virtuels" dont dépend le plan : une personne par adulte et par enfant.
+function membresDepuisFoyer(foyer) {
+  const membres = [];
+  for (let i = 0; i < foyer.adultes; i++) {
+    membres.push({ id: "a" + i, age: "adulte", ageAns: 30, allergies: [...foyer.allergies] });
+  }
+  foyer.enfants.forEach((ans, i) => {
+    membres.push({ id: "e" + i, age: groupeAge(ans), ageAns: ans, allergies: [...foyer.allergies] });
+  });
+  return membres;
+}
+
+// Reprise des données enregistrées avec l'ancien formulaire (une fiche par personne).
+function foyerDepuisAnciensMembres(membres) {
+  const agesParDefaut = { bebe: 1, enfant: 8, ado: 15 };
+  const foyer = { adultes: 0, enfants: [], allergies: [] };
+  for (const m of membres) {
+    if (m && m.age === "adulte") foyer.adultes++;
+    else if (m && m.age in agesParDefaut) foyer.enfants.push(agesParDefaut[m.age]);
+    for (const k of (m && Array.isArray(m.allergies) ? m.allergies : [])) {
+      if (!foyer.allergies.includes(k)) foyer.allergies.push(k);
+    }
+  }
+  return foyerValide(foyer);
+}
+
+function majFoyer() {
+  etat.membres = membresDepuisFoyer(etat.foyer);
+  sauvegarder();
+  afficherFoyer();
+}
+
 function construireCasesAllergies() {
-  const conteneur = document.getElementById("membre-allergies");
+  const conteneur = document.getElementById("foyer-allergies");
   conteneur.innerHTML = Object.entries(ALLERGENES)
     .map(([cle, libelle]) => `
       <label>
-        <input type="checkbox" name="allergie" value="${cle}">
+        <input type="checkbox" name="allergie" value="${cle}" ${etat.foyer.allergies.includes(cle) ? "checked" : ""}>
         ${echapper(libelle)}
       </label>`)
     .join("");
 }
 
-function afficherMembres() {
-  const ul = document.getElementById("liste-membres");
-  if (etat.membres.length === 0) {
-    ul.innerHTML = '<li class="vide">Aucun membre pour le moment.</li>';
-    return;
-  }
-  ul.innerHTML = etat.membres
-    .map((m) => `
-      <li>
-        <div>
-          <strong>${echapper(m.nom)}</strong> · ${echapper(GROUPES[m.age])}
-          <div>${m.allergies.length
-            ? m.allergies.map((a) => `<span class="badge">${echapper(ALLERGENES[a])}</span>`).join("")
-            : '<span class="discret">Aucune intolérance</span>'}</div>
-        </div>
-        <button class="petit" data-supprimer-membre="${m.id}">Retirer</button>
-      </li>`)
+function afficherFoyer() {
+  document.getElementById("nb-adultes").textContent = etat.foyer.adultes;
+  document.getElementById("nb-enfants").textContent = etat.foyer.enfants.length;
+
+  const zone = document.getElementById("ages-enfants");
+  zone.innerHTML = etat.foyer.enfants
+    .map((ans, i) => `
+      <div class="age-enfant">
+        <label for="age-${i}">Âge de l'enfant ${i + 1}</label>
+        <select id="age-${i}" data-age-enfant="${i}">
+          ${Array.from({ length: 18 }, (_, a) =>
+            `<option value="${a}" ${a === ans ? "selected" : ""}>${libelleAge(a)}</option>`).join("")}
+        </select>
+      </div>`)
     .join("");
+
+  const { adultes, enfants } = etat.foyer;
+  const facteur = etat.membres.reduce((s, m) => s + FACTEUR_PORTION[m.age], 0);
+  const parties = [];
+  if (adultes) parties.push(adultes + (adultes > 1 ? " adultes" : " adulte"));
+  if (enfants.length) {
+    parties.push(enfants.length + (enfants.length > 1 ? " enfants" : " enfant")
+      + " (" + enfants.map((a) => (a < 1 ? "< 1 an" : a + " an" + (a > 1 ? "s" : ""))).join(", ") + ")");
+  }
+  document.getElementById("foyer-resume").textContent = parties.length
+    ? `${parties.join(" et ")} · équivaut à ${formaterQuantite(facteur)} portion(s) d'adulte`
+    : "Ajoutez au moins une personne.";
 }
 
-function ajouterMembre(evenement) {
-  evenement.preventDefault();
-  const nom = document.getElementById("membre-nom").value.trim();
-  const age = document.getElementById("membre-age").value;
-  const allergies = [...document.querySelectorAll('input[name="allergie"]:checked')].map((c) => c.value);
-  if (!nom) return;
-
-  etat.membres.push({ id: nouvelId(), nom, age, allergies });
-  sauvegarder();
-  afficherMembres();
-
-  evenement.target.reset();
-  document.getElementById("membre-age").value = "adulte";
-  construireCasesAllergies();
+function changerAdultes(delta) {
+  etat.foyer.adultes = Math.min(MAX_ADULTES, Math.max(0, etat.foyer.adultes + delta));
+  majFoyer();
 }
 
-function supprimerMembre(id) {
-  etat.membres = etat.membres.filter((m) => m.id !== id);
-  sauvegarder();
-  afficherMembres();
+function changerEnfants(delta) {
+  const enfants = etat.foyer.enfants;
+  if (delta > 0 && enfants.length < MAX_ENFANTS) enfants.push(AGE_ENFANT_PAR_DEFAUT);
+  if (delta < 0 && enfants.length > 0) enfants.pop();
+  majFoyer();
 }
 
 // ---------- Frigo ----------
@@ -229,7 +294,7 @@ function genererPlan() {
   const zone = document.getElementById("resultat-plan");
 
   if (etat.membres.length === 0) {
-    zone.innerHTML = '<p class="alerte">Ajoutez d’abord les personnes du foyer (onglet 1).</p>';
+    zone.innerHTML = '<p class="alerte">Indiquez d’abord les adultes et les enfants du foyer (onglet 1).</p>';
     return;
   }
 
@@ -325,21 +390,33 @@ function construireFiltreCuisine() {
 function init() {
   charger();
   construireFiltreCuisine();
+  etat.foyer = foyerValide(etat.foyer);
+  etat.membres = membresDepuisFoyer(etat.foyer);
   construireCasesAllergies();
-  afficherMembres();
+  afficherFoyer();
   afficherFrigo();
 
   for (const btn of document.querySelectorAll("nav button")) {
     btn.addEventListener("click", () => afficherOnglet(btn.dataset.onglet));
   }
-  document.getElementById("form-membre").addEventListener("submit", ajouterMembre);
+  document.getElementById("adultes-moins").addEventListener("click", () => changerAdultes(-1));
+  document.getElementById("adultes-plus").addEventListener("click", () => changerAdultes(1));
+  document.getElementById("enfants-moins").addEventListener("click", () => changerEnfants(-1));
+  document.getElementById("enfants-plus").addEventListener("click", () => changerEnfants(1));
+  document.getElementById("ages-enfants").addEventListener("change", (e) => {
+    const i = e.target.dataset.ageEnfant;
+    if (i !== undefined) {
+      etat.foyer.enfants[Number(i)] = Number(e.target.value);
+      majFoyer();
+    }
+  });
+  document.getElementById("foyer-allergies").addEventListener("change", () => {
+    etat.foyer.allergies = [...document.querySelectorAll('input[name="allergie"]:checked')].map((c) => c.value);
+    majFoyer();
+  });
   document.getElementById("form-ingredient").addEventListener("submit", ajouterIngredient);
   document.getElementById("btn-generer").addEventListener("click", genererPlan);
 
-  document.getElementById("liste-membres").addEventListener("click", (e) => {
-    const id = e.target.dataset.supprimerMembre;
-    if (id) supprimerMembre(id);
-  });
   document.getElementById("liste-frigo").addEventListener("click", (e) => {
     const index = e.target.dataset.supprimerIngredient;
     if (index !== undefined) supprimerIngredient(Number(index));

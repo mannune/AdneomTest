@@ -80,6 +80,11 @@
       display: inline-block; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px;
       background: var(--accent-doux); color: var(--texte); margin: 2px 4px 2px 0;
     }
+    .compteur { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper output { min-width: 1.5em; text-align: center; font-size: 1.2rem; font-weight: 600; }
+    .stepper button { width: 44px; height: 44px; font-size: 1.3rem; }
+    .age-enfant { margin-top: 4px; }
     .ok { color: var(--vert); }
     .alerte { color: var(--accent); font-weight: 600; }
     .vide { color: var(--gris); font-style: italic; }
@@ -100,29 +105,27 @@
 
     <!-- FOYER -->
     <section id="onglet-foyer" class="carte">
-      <h2>Les personnes du foyer</h2>
-      <form id="form-membre">
-        <div class="ligne">
-          <div>
-            <label for="membre-nom">Prénom</label>
-            <input id="membre-nom" required maxlength="30" placeholder="Ex : Léo">
-          </div>
-          <div>
-            <label for="membre-age">Tranche d'âge</label>
-            <select id="membre-age">
-              <option value="bebe">Bébé (0-3 ans)</option>
-              <option value="enfant">Enfant (3-12 ans)</option>
-              <option value="ado">Ado (13-17 ans)</option>
-              <option value="adulte" selected>Adulte (18+)</option>
-            </select>
-          </div>
+      <h2>Mon foyer</h2>
+      <div class="compteur">
+        <span>Adultes</span>
+        <div class="stepper">
+          <button type="button" class="petit" id="adultes-moins" aria-label="Un adulte de moins">−</button>
+          <output id="nb-adultes" aria-live="polite">2</output>
+          <button type="button" class="petit" id="adultes-plus" aria-label="Un adulte de plus">+</button>
         </div>
-        <label>Intolérances / allergies</label>
-        <div class="checks" id="membre-allergies"></div>
-        <button class="principal" type="submit">Ajouter à la famille</button>
-      </form>
-      <h3>Membres</h3>
-      <ul class="liste" id="liste-membres"></ul>
+      </div>
+      <div class="compteur">
+        <span>Enfants</span>
+        <div class="stepper">
+          <button type="button" class="petit" id="enfants-moins" aria-label="Un enfant de moins">−</button>
+          <output id="nb-enfants" aria-live="polite">0</output>
+          <button type="button" class="petit" id="enfants-plus" aria-label="Un enfant de plus">+</button>
+        </div>
+      </div>
+      <div id="ages-enfants"></div>
+      <p class="discret" id="foyer-resume"></p>
+      <h3>Intolérances / allergies du foyer</h3>
+      <div class="checks" id="foyer-allergies"></div>
     </section>
 
     <!-- FRIGO -->
