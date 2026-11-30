@@ -41,6 +41,14 @@
     details.menu .options input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
     details.menu .options label.autre { display: block; color: var(--gris); font-size: 0.9rem; padding-top: 12px; }
     details.menu .options label.autre input { margin-top: 4px; }
+    .ajout { display: flex; gap: 8px; }
+    .ajout input { flex: 1; min-width: 0; }
+    .puces { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 0; }
+    .puces li { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 999px;
+      background: var(--accent-doux); }
+    .puces button { border: none; background: transparent; color: var(--texte); width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; line-height: 1; }
+    .rapides { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rapides button { padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 999px; background: transparent; color: var(--texte); font-size: 0.9rem; }
     .groupe { margin: 8px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; color: var(--gris); }
 
     button { font: inherit; cursor: pointer; }
@@ -121,8 +129,17 @@
           <option value="180">3 heures</option>
         </select>
 
-        <label for="frigo">5. Ce que j'ai déjà (frigo, placard)</label>
-        <textarea id="frigo" name="frigo" maxlength="600" placeholder="Ex : carottes, riz, 2 courgettes, lentilles"></textarea>
+        <span class="etiquette" id="frigo-etiquette">5. Ce que j'ai déjà (frigo, placard)</span>
+        <div class="ajout">
+          <input id="frigo-saisie" type="text" list="frigo-suggestions" maxlength="40" autocomplete="off"
+                 enterkeyhint="done" aria-labelledby="frigo-etiquette" placeholder="Ex : oignon">
+          <button class="secondaire" id="frigo-ajouter" type="button">Ajouter</button>
+        </div>
+        <datalist id="frigo-suggestions"></datalist>
+        <ul class="puces" id="frigo-puces" aria-live="polite"></ul>
+        <p class="discret" id="frigo-etat">Aucun ingrédient ajouté.</p>
+        <p class="groupe">Ajouts rapides</p>
+        <div class="rapides" id="frigo-rapides"></div>
 
         <button class="principal" id="btn-generer" type="submit">Générer mon plan</button>
         <p class="erreur" id="erreur" role="alert" hidden></p>
@@ -148,6 +165,7 @@
       </div>
     </section>
   </main>
+  <script src="recipes.js"></script>
   <script src="ia.js"></script>
 </body>
 </html>

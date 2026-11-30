@@ -4,7 +4,15 @@
 
 const CLE_FORMULAIRE = "batchcooking-ia-formulaire-v1";
 const CLE_RESULTAT = "batchcooking-ia-resultat-v1";
-const CHAMPS = ["personnes", "cuisine", "temps", "frigo"];
+const CHAMPS = ["personnes", "cuisine", "temps"];
+const MAX_INGREDIENTS = 40;
+const MAX_LONGUEUR_FRIGO = 580; // le serveur accepte 600 caractères
+const AJOUTS_RAPIDES = [
+  "carottes", "pommes de terre", "oignon", "ail", "courgette", "tomates", "poivron", "champignons",
+  "riz", "pâtes", "semoule", "lentilles", "pois chiches", "oeufs", "blanc de poulet", "boeuf haché",
+];
+
+let frigo = []; // ingrédients déjà disponibles
 
 let resultat = null;
 let onglet = "recettes";
@@ -153,6 +161,92 @@ async function copier() {
 
 // ---------- Formulaire ----------
 
+// ---------- Frigo dynamique ----------
+
+function cle(texte) {
+  return texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+function majFrigoEtat(message) {
+  document.getElementById("frigo-etat").textContent = message ||
+    (frigo.length === 0 ? "Aucun ingrédient ajouté." : `${frigo.length} ingrédient${frigo.length > 1 ? "s" : ""}`);
+}
+
+function afficherFrigo() {
+  const ul = document.getElementById("frigo-puces");
+  ul.replaceChildren(...frigo.map((nom) => {
+    const bouton = el("button", { texte: "×" });
+    bouton.type = "button";
+    bouton.setAttribute("aria-label", "Retirer " + nom);
+    bouton.addEventListener("click", () => retirerIngredient(nom));
+    return el("li", {}, [el("span", { texte: nom }), bouton]);
+  }));
+  majFrigoEtat();
+
+  const rapides = document.getElementById("frigo-rapides");
+  rapides.replaceChildren(...AJOUTS_RAPIDES
+    .filter((nom) => !frigo.some((f) => cle(f) === cle(nom)))
+    .map((nom) => {
+      const bouton = el("button", { texte: "+ " + nom });
+      bouton.type = "button";
+      bouton.addEventListener("click", () => ajouterIngredients(nom));
+      return bouton;
+    }));
+}
+
+// Accepte un ou plusieurs ingrédients séparés par des virgules ou des retours à la ligne.
+function ajouterIngredients(texte) {
+  let message = "";
+  for (const brut of String(texte).split(/[,;\n]/)) {
+    const nom = brut.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!nom || frigo.some((f) => cle(f) === cle(nom))) continue;
+    if (frigo.length >= MAX_INGREDIENTS || [...frigo, nom].join(", ").length > MAX_LONGUEUR_FRIGO) {
+      message = "Liste pleine : retirez un ingrédient pour en ajouter un autre.";
+      break;
+    }
+    frigo.push(nom);
+  }
+  afficherFrigo();
+  if (message) majFrigoEtat(message);
+}
+
+function retirerIngredient(nom) {
+  frigo = frigo.filter((f) => f !== nom);
+  afficherFrigo();
+}
+
+function ajouterSaisie() {
+  const champ = document.getElementById("frigo-saisie");
+  ajouterIngredients(champ.value);
+  champ.value = "";
+  champ.focus();
+}
+
+function initFrigo() {
+  const champ = document.getElementById("frigo-saisie");
+  document.getElementById("frigo-suggestions").replaceChildren(
+    ...[...new Set(RECETTES.flatMap((r) => r.ingredients.map((i) => i.nom)))]
+      .sort((a, b) => a.localeCompare(b, "fr"))
+      .map((nom) => { const o = document.createElement("option"); o.value = nom; return o; })
+  );
+  champ.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();
+      ajouterSaisie();
+    } else if (e.key === "Backspace" && champ.value === "" && frigo.length) {
+      retirerIngredient(frigo[frigo.length - 1]);
+    }
+  });
+  champ.addEventListener("paste", (e) => {
+    const texte = (e.clipboardData || window.clipboardData).getData("text");
+    if (/[,;\n]/.test(texte)) {
+      e.preventDefault();
+      ajouterIngredients(texte);
+    }
+  });
+  document.getElementById("frigo-ajouter").addEventListener("click", ajouterSaisie);
+}
+
 function casesRegime() {
   return [...document.querySelectorAll('input[name="regime"]')];
 }
@@ -187,7 +281,7 @@ function lireFormulaire() {
     regime: composerRegime(),
     cuisine: f.cuisine.value,
     temps: Number(f.temps.value),
-    frigo: f.frigo.value.trim(),
+    frigo: frigo.join(", "),
   };
 }
 
@@ -198,6 +292,9 @@ function restaurerFormulaire() {
   for (const nom of CHAMPS) {
     if (valeurs[nom] !== undefined && valeurs[nom] !== null) f[nom].value = String(valeurs[nom]);
   }
+  if (Array.isArray(valeurs.frigoListe)) frigo = valeurs.frigoListe.filter((x) => typeof x === "string");
+  else if (typeof valeurs.frigo === "string") ajouterIngredients(valeurs.frigo);
+  afficherFrigo();
   const choix = Array.isArray(valeurs.regimeChoix) ? valeurs.regimeChoix : [];
   for (const c of casesRegime()) c.checked = choix.includes(c.value);
   if (typeof valeurs.regimeAutre === "string") document.getElementById("regime-autre").value = valeurs.regimeAutre;
@@ -213,6 +310,9 @@ function montrerErreur(message) {
 async function generer(evenement) {
   evenement.preventDefault();
   montrerErreur("");
+  // Un ingrédient tapé mais pas encore validé est pris en compte.
+  const saisie = document.getElementById("frigo-saisie");
+  if (saisie.value.trim()) ajouterSaisie();
   const donnees = lireFormulaire();
 
   if (!Number.isInteger(donnees.personnes) || donnees.personnes < 1 || donnees.personnes > 12) {
@@ -222,6 +322,7 @@ async function generer(evenement) {
     ...donnees,
     regimeChoix: casesRegime().filter((c) => c.checked).map((c) => c.value),
     regimeAutre: document.getElementById("regime-autre").value.trim(),
+    frigoListe: frigo,
   });
 
   const bouton = document.getElementById("btn-generer");
@@ -262,6 +363,8 @@ function resultatValide(r) {
 }
 
 function init() {
+  initFrigo();
+  afficherFrigo();
   restaurerFormulaire();
   const sauvegarde = lire(CLE_RESULTAT);
   if (resultatValide(sauvegarde)) resultat = sauvegarde;
