@@ -50,6 +50,26 @@
     .rapides { display: flex; flex-wrap: wrap; gap: 6px; }
     .rapides button { padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 999px; background: transparent; color: var(--texte); font-size: 0.9rem; }
     .badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent-doux); font-size: 0.8rem; }
+    .alerte { color: var(--accent); font-weight: 600; }
+    button.petit { padding: 6px 10px; border: 1px solid var(--bord); border-radius: 8px; background: transparent; color: var(--texte); }
+    .compteur { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper output { min-width: 1.5em; text-align: center; font-size: 1.2rem; font-weight: 600; }
+    .stepper button { width: 44px; height: 44px; font-size: 1.3rem; }
+    .personne { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--fond); }
+    .personne label { margin-top: 8px; }
+    .note { background: var(--accent-doux); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; margin: 8px 0 0; }
+    .courses-barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-weight: 600; }
+    .barre-progres { height: 8px; border-radius: 999px; background: var(--bord); overflow: hidden; margin-bottom: 8px; }
+    #barre-progres-remplie { height: 100%; width: 0; background: var(--vert); transition: width .2s; }
+    .rayon { margin-top: 14px; }
+    .rayon h3 { font-size: 0.95rem; margin: 0 0 4px; padding-bottom: 4px; border-bottom: 2px solid var(--accent-doux); }
+    ul.articles { list-style: none; margin: 0; padding: 0; }
+    label.article { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 4px; border-bottom: 1px solid var(--bord); color: var(--texte); cursor: pointer; font-size: 1rem; }
+    label.article input { width: 22px; height: 22px; flex: none; }
+    label.article .nom { flex: 1; }
+    label.article .qte { color: var(--gris); white-space: nowrap; font-size: 0.9rem; }
+    label.article input:checked ~ .nom, label.article input:checked ~ .qte { text-decoration: line-through; opacity: 0.5; }
     .groupe { margin: 8px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; color: var(--gris); }
 
     button { font: inherit; cursor: pointer; }
@@ -84,29 +104,17 @@
   <main>
     <section class="carte">
       <form id="formulaire" novalidate>
-        <label for="personnes">1. Nombre de personnes</label>
-        <input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="12" value="4" required>
+        <span class="etiquette">1. Qui mange ? Adultes, enfants et intolérances</span>
+        <div id="foyer"></div>
 
-        <span class="etiquette" id="regime-etiquette">2. Allergies, intolérances, régime</span>
+        <span class="etiquette" id="regime-etiquette">2. Régime alimentaire (facultatif)</span>
         <details class="menu" id="regime">
-          <summary id="regime-resume" aria-labelledby="regime-etiquette regime-resume">Aucune restriction</summary>
+          <summary id="regime-resume" aria-labelledby="regime-etiquette regime-resume">Aucun régime particulier</summary>
           <div class="options">
-            <p class="groupe">Allergies et intolérances</p>
-            <label><input type="checkbox" name="regime" value="gluten"> Gluten</label>
-            <label><input type="checkbox" name="regime" value="lait et produits laitiers"> Lait et produits laitiers</label>
-            <label><input type="checkbox" name="regime" value="œufs"> Œufs</label>
-            <label><input type="checkbox" name="regime" value="arachides"> Arachides</label>
-            <label><input type="checkbox" name="regime" value="fruits à coque"> Fruits à coque</label>
-            <label><input type="checkbox" name="regime" value="soja"> Soja</label>
-            <label><input type="checkbox" name="regime" value="poisson"> Poisson</label>
-            <label><input type="checkbox" name="regime" value="crustacés et mollusques"> Crustacés et mollusques</label>
-            <label><input type="checkbox" name="regime" value="sésame"> Sésame</label>
-            <label><input type="checkbox" name="regime" value="céleri"> Céleri</label>
-            <p class="groupe">Régimes</p>
-            <label><input type="checkbox" name="regime" value="végétarien (ni viande ni poisson)" data-regime="1"> Végétarien</label>
-            <label><input type="checkbox" name="regime" value="végétalien (aucun produit animal)" data-regime="1"> Végétalien</label>
-            <label><input type="checkbox" name="regime" value="sans porc" data-regime="1"> Sans porc</label>
-            <label><input type="checkbox" name="regime" value="sans alcool" data-regime="1"> Sans alcool</label>
+            <label><input type="checkbox" name="regime" value="végétarien (ni viande ni poisson)"> Végétarien</label>
+            <label><input type="checkbox" name="regime" value="végétalien (aucun produit animal)"> Végétalien</label>
+            <label><input type="checkbox" name="regime" value="sans porc"> Sans porc</label>
+            <label><input type="checkbox" name="regime" value="sans alcool"> Sans alcool</label>
             <label class="autre">Autre précision (facultatif)
               <input id="regime-autre" type="text" maxlength="80" placeholder="Ex : pas de piment">
             </label>
@@ -187,6 +195,7 @@
     </section>
   </main>
   <script src="recipes.js"></script>
+  <script src="foyer.js"></script>
   <script src="ia.js"></script>
 </body>
 </html>

@@ -151,27 +151,7 @@
     <!-- FOYER -->
     <section id="onglet-foyer" class="carte">
       <h2>Mon foyer</h2>
-      <div class="compteur">
-        <span>Adultes</span>
-        <div class="stepper">
-          <button type="button" class="petit" id="adultes-moins" aria-label="Un adulte de moins">−</button>
-          <output id="nb-adultes" aria-live="polite">2</output>
-          <button type="button" class="petit" id="adultes-plus" aria-label="Un adulte de plus">+</button>
-        </div>
-      </div>
-      <div class="compteur">
-        <span>Enfants</span>
-        <div class="stepper">
-          <button type="button" class="petit" id="enfants-moins" aria-label="Un enfant de moins">−</button>
-          <output id="nb-enfants" aria-live="polite">0</output>
-          <button type="button" class="petit" id="enfants-plus" aria-label="Un enfant de plus">+</button>
-        </div>
-      </div>
-      <p class="discret" id="foyer-resume"></p>
-      <p class="alerte" id="foyer-allergies-resume"></p>
-      <h3>Qui mange ? Intolérances de chacun</h3>
-      <p class="discret">Les recettes proposées conviennent à toutes les personnes du foyer.</p>
-      <div id="membres-foyer"></div>
+      <div id="foyer"></div>
       <h3>Mes appareils et ustensiles</h3>
       <p class="discret">Cochez ce que vous avez : les recettes impossibles sont écartées et le déroulé s'adapte (cuissons en parallèle, temps raccourcis).</p>
       <div class="checks" id="appareils"></div>
@@ -262,6 +242,7 @@
     Les allergènes indiqués sont donnés à titre d'aide : vérifiez toujours les étiquettes des produits.
   </p>
   <script src="recipes.js"></script>
+  <script src="foyer.js"></script>
   <script src="app.js"></script>
   <script>
     // Hors ligne : enregistrement du service worker (HTTPS ou localhost requis).

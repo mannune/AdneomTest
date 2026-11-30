@@ -4,7 +4,8 @@
 
 const CLE_FORMULAIRE = "batchcooking-ia-formulaire-v1";
 const CLE_RESULTAT = "batchcooking-ia-resultat-v1";
-const CHAMPS = ["personnes", "cuisine", "temps"];
+const CHAMPS = ["cuisine", "temps"];
+const CLE_COCHES = "batchcooking-ia-coches-v1";
 const MAX_INGREDIENTS = 40;
 const MAX_LONGUEUR_FRIGO = 580; // le serveur accepte 600 caractères
 const AJOUTS_RAPIDES = [
@@ -13,6 +14,8 @@ const AJOUTS_RAPIDES = [
 ];
 
 let frigo = []; // ingrédients déjà disponibles
+let foyerUI = null; // interface du foyer (foyer.js)
+let coches = new Set(); // articles de la liste de courses déjà cochés
 
 let resultat = null;
 let onglet = "recettes";
@@ -66,21 +69,86 @@ function afficherRecettes(zone) {
       el("h4", { texte: "Préparation" }),
       liste("ol", r.etapes),
       el("p", { classe: "discret", texte: "Conservation : " + r.conservation }),
+      ...(r.adaptations ? [el("p", { classe: "note", texte: "Adaptations : " + r.adaptations })] : []),
     ]));
   }
 }
 
+// ---------- Liste de courses par rayon, cochable ----------
+
+function rayonsTries(courses) {
+  const ordre = Object.keys(RAYONS);
+  const rang = (nom) => (ordre.includes(nom) ? ordre.indexOf(nom) : ordre.length);
+  return [...courses].filter((r) => r.articles.length).sort((a, b) => rang(a.rayon) - rang(b.rayon));
+}
+
+function cleArticle(rayon, article) {
+  return `${rayon}|${article.nom}|${article.quantite}`;
+}
+
+function tousLesArticles() {
+  return rayonsTries(resultat.courses).flatMap((r) => r.articles.map((a) => cleArticle(r.rayon, a)));
+}
+
+function sauvegarderCoches() {
+  ecrire(CLE_COCHES, [...coches]);
+}
+
+function chargerCoches() {
+  const brut = lire(CLE_COCHES);
+  coches = new Set(Array.isArray(brut) ? brut.filter((x) => typeof x === "string") : []);
+}
+
+function majProgres() {
+  const texte = document.getElementById("courses-progres");
+  if (!texte) return;
+  const toutes = tousLesArticles();
+  const faits = toutes.filter((c) => coches.has(c)).length;
+  texte.textContent = faits === toutes.length ? "Tout est dans le caddie ✓" : `${faits} / ${toutes.length} dans le caddie`;
+  document.getElementById("barre-progres-remplie").style.width = (toutes.length ? (faits / toutes.length) * 100 : 0) + "%";
+}
+
 function afficherCourses(zone) {
-  if (resultat.courses.length === 0) {
+  const rayons = rayonsTries(resultat.courses);
+  if (rayons.length === 0) {
     zone.append(el("p", { texte: "Rien à acheter : vous avez tout ce qu'il faut." }));
     return;
   }
-  for (const rayon of resultat.courses) {
-    zone.append(el("div", { classe: "recette" }, [
-      el("h3", { texte: rayon.rayon }),
-      liste("ul", rayon.articles.map((a) => `${a.quantite} ${a.nom}`.trim())),
-    ]));
+  const decocher = el("button", { classe: "petit", texte: "Tout décocher" });
+  decocher.type = "button";
+  decocher.addEventListener("click", () => {
+    coches = new Set();
+    sauvegarderCoches();
+    for (const c of zone.querySelectorAll("input[data-course]")) c.checked = false;
+    majProgres();
+  });
+  const progres = el("span", {});
+  progres.id = "courses-progres";
+  const remplie = el("div", {});
+  remplie.id = "barre-progres-remplie";
+  zone.append(
+    el("div", { classe: "courses-barre" }, [progres, decocher]),
+    el("div", { classe: "barre-progres" }, [remplie]),
+  );
+  for (const r of rayons) {
+    const icone = RAYONS[r.rayon] ? RAYONS[r.rayon].icone + " " : "";
+    const ul = el("ul", { classe: "articles" }, r.articles.map((a) => {
+      const cle = cleArticle(r.rayon, a);
+      const case_ = document.createElement("input");
+      case_.type = "checkbox";
+      case_.dataset.course = cle;
+      case_.checked = coches.has(cle);
+      case_.addEventListener("change", () => {
+        if (case_.checked) coches.add(cle); else coches.delete(cle);
+        sauvegarderCoches();
+        majProgres();
+      });
+      const label = el("label", { classe: "article" }, [case_, el("span", { classe: "nom", texte: a.nom }), el("span", { classe: "qte", texte: a.quantite })]);
+      return el("li", {}, [label]);
+    }));
+    zone.append(el("section", { classe: "rayon" }, [el("h3", { texte: icone + r.rayon }), ul]));
   }
+  majProgres();
 }
 
 function afficherDeroule(zone) {
@@ -130,7 +198,7 @@ function texteOnglet() {
   }
   if (onglet === "courses") {
     if (resultat.courses.length === 0) return "Rien à acheter.";
-    return resultat.courses.map((r) =>
+    return rayonsTries(resultat.courses).map((r) =>
       [r.rayon, ...r.articles.map((a) => `- ${a.quantite} ${a.nom}`.trim())].join("\n")
     ).join("\n\n");
   }
@@ -254,12 +322,9 @@ function casesRegime() {
 
 // Texte envoyé à l'IA : allergies, régimes et précision libre.
 function composerRegime() {
-  const cochees = casesRegime().filter((c) => c.checked);
-  const allergies = cochees.filter((c) => !c.dataset.regime).map((c) => c.value);
-  const regimes = cochees.filter((c) => c.dataset.regime).map((c) => c.value);
+  const regimes = casesRegime().filter((c) => c.checked).map((c) => c.value);
   const autre = document.getElementById("regime-autre").value.trim();
   const parties = [];
-  if (allergies.length) parties.push("Allergies ou intolérances : " + allergies.join(", "));
   if (regimes.length) parties.push("Régime : " + regimes.join(", "));
   if (autre) parties.push("Autre : " + autre);
   return parties.join(". ");
@@ -270,7 +335,7 @@ function majResumeRegime() {
   const autre = document.getElementById("regime-autre").value.trim();
   const tous = autre ? [...choix, autre] : choix;
   const resume = document.getElementById("regime-resume");
-  if (tous.length === 0) resume.textContent = "Aucune restriction";
+  if (tous.length === 0) resume.textContent = "Aucun régime particulier";
   else if (tous.length <= 2) resume.textContent = tous.join(", ");
   else resume.textContent = `${tous.slice(0, 2).join(", ")} +${tous.length - 2}`;
 }
@@ -287,10 +352,44 @@ function majResumeUstensiles() {
   else resume.textContent = `${noms.slice(0, 2).join(", ")} +${noms.length - 2}`;
 }
 
+// Foyer tel que l'attend le serveur : adultes et enfants avec prénom, âge et intolérances.
+function foyerPourServeur() {
+  const f = foyerUI.lire();
+  return {
+    adultes: f.adultes.map((p) => ({ nom: p.nom, allergies: [...p.allergies] })),
+    enfants: f.enfants.map((p) => ({ nom: p.nom, age: p.age, allergies: [...p.allergies] })),
+  };
+}
+
+// Anciennes versions : une seule liste de cases mêlant intolérances et régimes, et un nombre de personnes.
+const ANCIENNES_INTOLERANCES = {
+  "gluten": "gluten", "lait et produits laitiers": "lactose", "œufs": "oeufs", "arachides": "arachides",
+  "fruits à coque": "fruits_a_coque", "soja": "soja", "poisson": "poisson", "crustacés et mollusques": "crustaces",
+  "sésame": "sesame", "céleri": "celeri",
+};
+
+function foyerDepuisSauvegarde(valeurs) {
+  if (!valeurs) return foyerParDefaut();
+  if (valeurs.foyer) return valeurs.foyer;
+  const communes = (Array.isArray(valeurs.regimeChoix) ? valeurs.regimeChoix : [])
+    .map((c) => ANCIENNES_INTOLERANCES[c]).filter(Boolean);
+  const n = Number.isInteger(valeurs.personnes) ? Math.min(Math.max(valeurs.personnes, 1), MAX_ADULTES) : NB_ADULTES_PAR_DEFAUT;
+  return { adultes: Array.from({ length: n }, () => ({ allergies: communes })), enfants: [] };
+}
+
+function sauvegarderFormulaire() {
+  ecrire(CLE_FORMULAIRE, {
+    ...lireFormulaire(),
+    regimeChoix: casesRegime().filter((c) => c.checked).map((c) => c.value),
+    regimeAutre: document.getElementById("regime-autre").value.trim(),
+    frigoListe: frigo,
+  });
+}
+
 function lireFormulaire() {
   const f = document.getElementById("formulaire");
   return {
-    personnes: Number(f.personnes.value),
+    foyer: foyerPourServeur(),
     regime: composerRegime(),
     cuisine: f.cuisine.value,
     temps: Number(f.temps.value),
@@ -333,15 +432,10 @@ async function generer(evenement) {
   if (saisie.value.trim()) ajouterSaisie();
   const donnees = lireFormulaire();
 
-  if (!Number.isInteger(donnees.personnes) || donnees.personnes < 1 || donnees.personnes > 12) {
-    return montrerErreur("Indiquez un nombre de personnes entre 1 et 12.");
+  if (donnees.foyer.adultes.length + donnees.foyer.enfants.length < 1) {
+    return montrerErreur("Indiquez au moins une personne dans le foyer.");
   }
-  ecrire(CLE_FORMULAIRE, {
-    ...donnees,
-    regimeChoix: casesRegime().filter((c) => c.checked).map((c) => c.value),
-    regimeAutre: document.getElementById("regime-autre").value.trim(),
-    frigoListe: frigo,
-  });
+  sauvegarderFormulaire();
 
   const bouton = document.getElementById("btn-generer");
   bouton.disabled = true;
@@ -360,6 +454,8 @@ async function generer(evenement) {
     }
     resultat = { ...corps, genere_le: new Date().toISOString() };
     ecrire(CLE_RESULTAT, resultat);
+    coches = new Set();
+    sauvegarderCoches();
     onglet = "recettes";
     afficherResultat();
     document.getElementById("resultat").scrollIntoView({ behavior: "smooth" });
@@ -381,6 +477,9 @@ function resultatValide(r) {
 }
 
 function init() {
+  const sauvegarde0 = lire(CLE_FORMULAIRE);
+  foyerUI = monterFoyer(document.getElementById("foyer"), foyerDepuisSauvegarde(sauvegarde0), () => sauvegarderFormulaire());
+  chargerCoches();
   initFrigo();
   afficherFrigo();
   restaurerFormulaire();

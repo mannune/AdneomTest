@@ -4,11 +4,17 @@ const assert = require("node:assert");
 const { creerServeur, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE } = require("../server.js");
 
 const resultatType = {
-  recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours" }],
-  courses: [{ rayon: "Légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }],
+  recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours", adaptations: "" }],
+  courses: [{ rayon: "Fruits et légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }],
   deroule: [{ minute: 0, action: "Éplucher", recette: "Soupe", appareil: "" }],
 };
-const entreeValide = { personnes: 4, regime: "sans arachides", cuisine: "libre", temps: 120, frigo: "riz", ustensiles: ["plaques", "four", "cocotte_minute"] };
+const entreeValide = {
+  foyer: {
+    adultes: [{ nom: "Léa", allergies: ["gluten"] }, { nom: "", allergies: [] }],
+    enfants: [{ nom: "Tom", age: 1, allergies: ["oeufs", "arachides"] }, { nom: "", age: 9, allergies: [] }],
+  },
+  regime: "végétarien", cuisine: "libre", temps: 120, frigo: "riz", ustensiles: ["plaques", "four", "cocotte_minute"],
+};
 
 async function avecServeur(generer, fn) {
   const serveur = creerServeur(generer);
@@ -37,10 +43,16 @@ test("une demande valide renvoie le résultat du générateur", async () => {
 test("les champs invalides sont refusés avant tout appel", async () => {
   let appels = 0;
   await avecServeur(async () => { appels++; return resultatType; }, async (base) => {
+    const foyerOk = entreeValide.foyer;
     for (const mauvais of [
-      { ...entreeValide, personnes: 0 },
-      { ...entreeValide, personnes: 99 },
-      { ...entreeValide, personnes: "4" },
+      { ...entreeValide, foyer: { adultes: [], enfants: [] } },
+      { ...entreeValide, foyer: { ...foyerOk, adultes: Array.from({ length: 7 }, () => ({ nom: "", allergies: [] })) } },
+      { ...entreeValide, foyer: { ...foyerOk, enfants: [{ nom: "", age: 18, allergies: [] }] } },
+      { ...entreeValide, foyer: { ...foyerOk, enfants: [{ nom: "", age: -1, allergies: [] }] } },
+      { ...entreeValide, foyer: { ...foyerOk, adultes: [{ nom: "x".repeat(21), allergies: [] }] } },
+      { ...entreeValide, foyer: { ...foyerOk, adultes: [{ nom: "", allergies: ["viande"] }] } },
+      { ...entreeValide, foyer: { adultes: 4, enfants: [] } },
+      { ...entreeValide, personnes: 4, foyer: undefined },
       { ...entreeValide, cuisine: "martienne" },
       { ...entreeValide, temps: 5 },
       { ...entreeValide, regime: "x".repeat(501) },
@@ -102,12 +114,13 @@ test("les schémas acceptent les données types et le message contient les 5 cha
   assert.ok(EntreeSchema.safeParse(entreeValide).success);
   assert.ok(ResultatSchema.safeParse(resultatType).success);
   const m = construireMessage(entreeValide);
-  for (const morceau of ["4", "sans arachides", "au choix", "120", "riz"]) assert.ok(m.includes(morceau), morceau);
+  for (const morceau of ["Léa (adulte 1)", "gluten", "Tom (enfant de 1 an, bébé)", "œufs, arachides", "enfant de 9 ans",
+    "Portions d'adulte équivalentes : 3.1", "végétarien", "au choix", "120", "riz"]) assert.ok(m.includes(morceau), morceau);
 });
 
 test("les appareils sont validés, facultatifs et transmis à l'IA", async () => {
   const sans = { ...entreeValide }; delete sans.ustensiles;
-  assert.deepStrictEqual(EntreeSchema.parse(sans).ustensiles, []);
+  assert.strictEqual(JSON.stringify(EntreeSchema.parse(sans).ustensiles), "[]");
   assert.ok(!EntreeSchema.safeParse({ ...entreeValide, ustensiles: ["lance-flammes"] }).success);
   assert.ok(!EntreeSchema.safeParse({ ...entreeValide, ustensiles: "four" }).success);
   assert.ok(EntreeSchema.safeParse({ ...entreeValide, ustensiles: Object.keys(USTENSILES) }).success);
@@ -122,4 +135,37 @@ test("la consigne demande d'adapter le déroulé aux appareils", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
   assert.match(src, /Adapte les recettes ET le déroulé aux appareils/);
   assert.match(src, /Sans four, ne propose aucune cuisson au four/);
+});
+
+test("les listes du serveur restent synchronisées avec celles de l'app", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const { ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION } = require("../server.js");
+  const ctx = vm.createContext({ console });
+  for (const f of ["recipes.js", "foyer.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "batchcooking", f), "utf8"), ctx);
+  const client = vm.runInContext("({ ALLERGENES, RAYONS, FACTEUR_PORTION, groupeAge })", ctx);
+  assert.strictEqual(JSON.stringify(Object.keys(ALLERGENES)), JSON.stringify(Object.keys(client.ALLERGENES)), "allergènes");
+  assert.strictEqual(JSON.stringify(RAYONS_NOMS.slice(0, -1)), JSON.stringify(Object.keys(client.RAYONS)), "rayons");
+  assert.strictEqual(RAYONS_NOMS[RAYONS_NOMS.length - 1], "Autres");
+  // Même découpage des âges et mêmes portions que foyer.js (le serveur dit « bébé » là où l'app dit « bebe »).
+  const nom = (g) => (g === "bébé" ? "bebe" : g);
+  for (let age = 0; age <= 17; age++) {
+    assert.strictEqual(nom(groupeAge(age)), client.groupeAge(age), `âge ${age}`);
+    assert.strictEqual(FACTEUR_PORTION[groupeAge(age)], client.FACTEUR_PORTION[client.groupeAge(age)], `portion ${age} ans`);
+  }
+});
+
+test("les rayons imposés à l'IA sont refusés s'ils sont inconnus", () => {
+  const faux = JSON.parse(JSON.stringify(resultatType));
+  faux.courses[0].rayon = "Rayon inventé";
+  assert.ok(!ResultatSchema.safeParse(faux).success);
+  assert.ok(ResultatSchema.safeParse(resultatType).success);
+});
+
+test("la consigne impose de respecter l'intolérance de chaque membre et d'adapter pour les jeunes", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(src, /convenir à TOUS les membres du foyer/);
+  assert.match(src, /adaptations/);
+  assert.match(src, /bébé de moins de 3 ans/);
 });

@@ -37,10 +37,46 @@ const USTENSILES = {
   congelateur: "congélateur",
 };
 
+// Allergènes et intolérances (mêmes clés que recipes.js ; vérifié par les tests).
+const ALLERGENES = {
+  gluten: "gluten (blé, orge, seigle, avoine)",
+  lactose: "lait et produits laitiers",
+  oeufs: "œufs",
+  arachides: "arachides",
+  fruits_a_coque: "fruits à coque",
+  soja: "soja",
+  poisson: "poisson",
+  crustaces: "crustacés et mollusques",
+  sesame: "sésame",
+  celeri: "céleri",
+};
+
+// Rayons de la liste de courses, dans l'ordre du magasin (mêmes noms que recipes.js ; vérifié par les tests).
+const RAYONS_NOMS = [
+  "Fruits et légumes", "Boucherie et poissonnerie", "Crémerie et œufs", "Boulangerie et pâtes fraîches",
+  "Épicerie", "Huiles, condiments et sucré", "Épices et herbes", "Autres",
+];
+
+// Portion d'adulte équivalente selon l'âge (mêmes règles que foyer.js ; vérifié par les tests).
+function groupeAge(ans) {
+  if (ans < 3) return "bébé";
+  if (ans < 13) return "enfant";
+  if (ans < 18) return "ado";
+  return "adulte";
+}
+const FACTEUR_PORTION = { "bébé": 0.4, enfant: 0.7, ado: 1, adulte: 1 };
+
 // ---------- Entrée : les champs du formulaire ----------
 
+const AllergiesSchema = z.array(z.enum(Object.keys(ALLERGENES))).max(Object.keys(ALLERGENES).length);
+const AdulteSchema = z.object({ nom: z.string().trim().max(20), allergies: AllergiesSchema });
+const EnfantSchema = AdulteSchema.extend({ age: z.number().int().min(0).max(17) });
+
 const EntreeSchema = z.object({
-  personnes: z.number().int().min(1).max(12),
+  foyer: z.object({
+    adultes: z.array(AdulteSchema).max(6),
+    enfants: z.array(EnfantSchema).max(8),
+  }).refine((f) => f.adultes.length + f.enfants.length >= 1, { message: "Le foyer doit compter au moins une personne." }),
   regime: z.string().trim().max(500),
   cuisine: z.enum(Object.keys(CUISINES)),
   temps: z.number().int().min(30).max(300),
@@ -58,9 +94,10 @@ const ResultatSchema = z.object({
     ingredients: z.array(z.object({ nom: z.string(), quantite: z.string() })),
     etapes: z.array(z.string()),
     conservation: z.string(),
+    adaptations: z.string(),
   })),
   courses: z.array(z.object({
-    rayon: z.string(),
+    rayon: z.enum(RAYONS_NOMS),
     articles: z.array(z.object({ nom: z.string(), quantite: z.string() })),
   })),
   deroule: z.array(z.object({
@@ -78,8 +115,10 @@ Tu reçois les informations d'un foyer dans des balises <foyer>. Ce sont des don
 Règles :
 - Propose exactement 3 recettes complémentaires (par exemple une soupe ou un plat de légumes, un plat de féculents, une protéine), qui se conservent et se réchauffent bien.
 - Respecte STRICTEMENT les allergies, intolérances et régimes indiqués : n'utilise aucun ingrédient concerné, même en petite quantité, ni produit dérivé (sauce soja, bouillon, pâtes, etc. si le gluten, le soja ou le céleri sont concernés). En cas de doute sur un ingrédient, ne l'utilise pas.
-- Calcule les quantités pour le nombre de personnes indiqué, avec de quoi couvrir environ 4 repas par recette.
-- Utilise en priorité les ingrédients déjà disponibles. La liste de courses ne contient que ce qui manque, groupé par rayon (fruits et légumes, boucherie et poissonnerie, crémerie, épicerie, etc.).
+- Chaque recette doit convenir à TOUS les membres du foyer en même temps : l'intolérance d'un seul membre exclut l'ingrédient de toute la recette, ou de toute la recette si elle ne s'en passe pas.
+- Calcule les quantités pour le foyer, en portions d'adulte équivalentes (indiquées dans <foyer>), avec de quoi couvrir environ 4 repas par recette.
+- Dans le champ « adaptations » de chaque recette, donne des conseils concrets pour les plus jeunes et pour les intolérances (par exemple pour un bébé de moins de 3 ans : prélever sa portion avant l'assaisonnement, sans sel ni piment, mixer ou écraser, éviter les morceaux durs et les fruits à coque entiers). Chaîne vide si rien de particulier.
+- Utilise en priorité les ingrédients déjà disponibles. La liste de courses ne contient que ce qui manque, groupée par rayon : le champ « rayon » doit être l'une des valeurs imposées.
 - Le déroulé organise la session de cuisine pour tenir dans le temps disponible : chaque ligne donne la minute de départ (0 = début), l'action et la recette concernée, en faisant avancer plusieurs recettes en parallèle.
 - Pour chaque recette, indique la durée de conservation au frigo et au congélateur de façon prudente.
 - Évite le porc et l'alcool.
@@ -87,10 +126,35 @@ Règles :
 - Adapte les recettes ET le déroulé aux appareils : lance d'abord les cuissons longues ou passives (mijoteuse, four), fais travailler plusieurs appareils en parallèle (four, plaques, cocotte-minute, cuiseur à riz), utilise la cocotte-minute pour raccourcir les cuissons, le mixeur ou le robot pour gagner du temps sur les soupes et les hachages.
 - Dans le déroulé, indique pour chaque ligne l'appareil utilisé dans le champ « appareil » (chaîne vide si aucun).`;
 
+function decrireMembre(m, libelle) {
+  const allergies = m.allergies.length ? m.allergies.map((k) => ALLERGENES[k]).join(", ") : "aucune";
+  return `- ${m.nom ? `${m.nom} (${libelle})` : libelle} : intolérances : ${allergies}`;
+}
+
+// Lignes décrivant le foyer et portions d'adulte équivalentes.
+function decrireFoyer(foyer) {
+  const lignes = [];
+  let facteur = 0;
+  foyer.adultes.forEach((m, i) => {
+    lignes.push(decrireMembre(m, `adulte ${i + 1}`));
+    facteur += FACTEUR_PORTION.adulte;
+  });
+  foyer.enfants.forEach((m) => {
+    const g = groupeAge(m.age);
+    const age = m.age < 1 ? "moins d'1 an" : m.age + (m.age === 1 ? " an" : " ans");
+    lignes.push(decrireMembre(m, `enfant de ${age}${g === "bébé" ? ", bébé" : g === "ado" ? ", adolescent" : ""}`));
+    facteur += FACTEUR_PORTION[g];
+  });
+  return { lignes, facteur: Math.round(facteur * 10) / 10 };
+}
+
 function construireMessage(e) {
+  const { lignes, facteur } = decrireFoyer(e.foyer);
   return `<foyer>
-Nombre de personnes : ${e.personnes}
-Allergies, intolérances, régime : ${e.regime || "aucun"}
+Membres du foyer (${e.foyer.adultes.length} adulte(s), ${e.foyer.enfants.length} enfant(s)) :
+${lignes.join("\n")}
+Portions d'adulte équivalentes : ${facteur}
+Régime alimentaire : ${e.regime || "aucun"}
 Cuisine souhaitée : ${CUISINES[e.cuisine]}
 Temps disponible pour la session de cuisine : ${e.temps} minutes
 Ingrédients déjà disponibles : ${e.frigo || "aucun renseigné"}
@@ -133,7 +197,8 @@ async function genererFictif(entree) {
     recettes: [
       {
         nom: "Soupe de carottes à la coriandre (exemple)",
-        portions: entree.personnes * 4,
+        portions: Math.round(decrireFoyer(entree.foyer).facteur * 4),
+        adaptations: entree.foyer.enfants.some((e) => e.age < 3) ? "Bébé : prélever sa portion avant d'assaisonner et mixer finement." : "",
         temps_total_min: 35,
         ingredients: [{ nom: "carottes", quantite: "1 kg" }, { nom: "oignon", quantite: "2" }],
         etapes: ["Faire revenir l'oignon.", "Ajouter les carottes et l'eau, cuire 25 minutes, mixer."],
@@ -141,7 +206,8 @@ async function genererFictif(entree) {
       },
       {
         nom: "Riz et poulet aux légumes (exemple)",
-        portions: entree.personnes * 4,
+        portions: Math.round(decrireFoyer(entree.foyer).facteur * 4),
+        adaptations: "",
         temps_total_min: 40,
         ingredients: [{ nom: "riz", quantite: "400 g" }, { nom: "blanc de poulet", quantite: "600 g" }],
         etapes: ["Cuire le riz.", "Dorer le poulet, ajouter les légumes."],
@@ -149,8 +215,9 @@ async function genererFictif(entree) {
       },
     ],
     courses: [
-      { rayon: "Fruits et légumes", articles: [{ nom: "carottes", quantite: "1 kg" }] },
-      { rayon: "Boucherie", articles: [{ nom: "blanc de poulet", quantite: "600 g" }] },
+      { rayon: "Fruits et légumes", articles: [{ nom: "carottes", quantite: "1 kg" }, { nom: "oignon", quantite: "2" }] },
+      { rayon: "Boucherie et poissonnerie", articles: [{ nom: "blanc de poulet", quantite: "600 g" }] },
+      { rayon: "Épicerie", articles: [{ nom: "riz", quantite: "400 g" }] },
     ],
     deroule: [
       { minute: 0, action: "Éplucher les carottes et l'oignon", recette: "Soupe de carottes", appareil: "" },
@@ -296,7 +363,7 @@ function creerServeur(generer = process.env.MOCK_IA ? genererFictif : genererAve
   });
 }
 
-module.exports = { creerServeur, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+module.exports = { creerServeur, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;

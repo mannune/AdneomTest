@@ -7,7 +7,7 @@ const vm = require("node:vm");
 
 const dossier = path.join(__dirname, "..", "batchcooking");
 const contexte = vm.createContext({});
-for (const f of ["recipes.js", "app.js"]) {
+for (const f of ["recipes.js", "foyer.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(

@@ -4,11 +4,6 @@
 const CLE_STOCKAGE = "batchcooking-v1";
 const CLE_COCHES = "batchcooking-courses-v1";
 
-const NB_ADULTES_PAR_DEFAUT = 2;
-const MAX_NOM = 20;
-const AGE_ENFANT_PAR_DEFAUT = 6;
-const MAX_ADULTES = 6;
-const MAX_ENFANTS = 8;
 
 // Appareils que la maman peut cocher (mêmes clés que le générateur IA).
 const APPAREILS = {
@@ -117,96 +112,7 @@ function afficherOnglet(nom) {
   }
 }
 
-// ---------- Foyer ----------
-
-// Tranche d'âge utilisée pour filtrer les recettes et calculer les portions.
-function groupeAge(ans) {
-  if (ans < 3) return "bebe";
-  if (ans < 13) return "enfant";
-  if (ans < 18) return "ado";
-  return "adulte";
-}
-
-function libelleAge(ans) {
-  if (ans < 1) return "Moins d'1 an";
-  return ans + (ans === 1 ? " an" : " ans");
-}
-
-function foyerParDefaut() {
-  return {
-    adultes: Array.from({ length: NB_ADULTES_PAR_DEFAUT }, () => ({ nom: "", allergies: [] })),
-    enfants: [],
-  };
-}
-
-function personneValide(p, avecAge, allergiesCommunes = []) {
-  const brut = p && typeof p === "object" ? p : {};
-  const allergies = Array.isArray(brut.allergies) ? brut.allergies : allergiesCommunes;
-  const personne = {
-    nom: typeof brut.nom === "string" ? brut.nom.trim().slice(0, MAX_NOM) : "",
-    allergies: [...new Set(allergies.filter((k) => k in ALLERGENES))],
-  };
-  if (avecAge) {
-    const age = typeof p === "number" ? p : brut.age;
-    personne.age = Number.isInteger(age) && age >= 0 && age <= 17 ? age : AGE_ENFANT_PAR_DEFAUT;
-  }
-  return personne;
-}
-
-// Accepte le format actuel et les anciens formats (nombre d'adultes, liste d'âges, allergies communes).
-function foyerValide(f) {
-  const communes = Array.isArray(f && f.allergies) ? f.allergies : [];
-  let adultes;
-  if (Array.isArray(f && f.adultes)) adultes = f.adultes;
-  else if (Number.isInteger(f && f.adultes) && f.adultes >= 0) adultes = Array.from({ length: f.adultes }, () => ({}));
-  else adultes = foyerParDefaut().adultes;
-  const enfants = Array.isArray(f && f.enfants) ? f.enfants : [];
-  return {
-    adultes: adultes.slice(0, MAX_ADULTES).map((p) => personneValide(p, false, communes)),
-    enfants: enfants.slice(0, MAX_ENFANTS).map((p) => personneValide(p, true, communes)),
-  };
-}
-
-function nomPersonne(groupe, index, personne) {
-  return personne.nom || (groupe === "adultes" ? "Adulte " : "Enfant ") + (index + 1);
-}
-
-// Membres dont dépend le plan : une personne par adulte et par enfant, avec ses propres intolérances.
-function membresDepuisFoyer(foyer) {
-  const membres = [];
-  foyer.adultes.forEach((p, i) => {
-    membres.push({ id: "a" + i, nom: nomPersonne("adultes", i, p), age: "adulte", ageAns: 30, allergies: [...p.allergies] });
-  });
-  foyer.enfants.forEach((p, i) => {
-    membres.push({ id: "e" + i, nom: nomPersonne("enfants", i, p), age: groupeAge(p.age), ageAns: p.age, allergies: [...p.allergies] });
-  });
-  return membres;
-}
-
-// Reprise des données enregistrées avec le tout premier formulaire (une fiche par personne).
-function foyerDepuisAnciensMembres(membres) {
-  const agesParDefaut = { bebe: 1, enfant: 8, ado: 15 };
-  const foyer = { adultes: [], enfants: [] };
-  for (const m of membres) {
-    if (!m || typeof m !== "object") continue;
-    const base = { nom: m.nom, allergies: m.allergies };
-    if (m.age === "adulte") foyer.adultes.push(base);
-    else if (m.age in agesParDefaut) foyer.enfants.push({ ...base, age: agesParDefaut[m.age] });
-  }
-  return foyerValide(foyer);
-}
-
-// Texte « Léa : gluten · Tom : œufs » des intolérances de chacun, vide s'il n'y en a pas.
-function resumeAllergies(membres) {
-  return membres
-    .filter((m) => m.allergies.length)
-    .map((m) => `${m.nom} : ${m.allergies.map((k) => libelleCourtAllergene(k)).join(", ")}`)
-    .join(" · ");
-}
-
-function libelleCourtAllergene(cle) {
-  return ALLERGENES[cle].split(" (")[0];
-}
+// ---------- Appareils ----------
 
 function construireCasesAppareils() {
   document.getElementById("appareils").innerHTML = Object.entries(APPAREILS)
@@ -216,102 +122,6 @@ function construireCasesAppareils() {
         ${echapper(libelle)}
       </label>`)
     .join("");
-}
-
-function majFoyer(reconstruire = false) {
-  etat.membres = membresDepuisFoyer(etat.foyer);
-  sauvegarder();
-  if (reconstruire) afficherFoyer();
-  else majResumeFoyer();
-}
-
-function resumeAllergiesPersonne(personne) {
-  const noms = personne.allergies.map(libelleCourtAllergene);
-  if (noms.length === 0) return "Aucune intolérance";
-  return noms.length <= 2 ? noms.join(", ") : `${noms.slice(0, 2).join(", ")} +${noms.length - 2}`;
-}
-
-function carteHtml(groupe, index, personne) {
-  const estEnfant = groupe === "enfants";
-  const cases = Object.entries(ALLERGENES)
-    .map(([cle, libelle]) => `
-      <label><input type="checkbox" data-champ="allergie" value="${cle}" ${personne.allergies.includes(cle) ? "checked" : ""}> ${echapper(libelle)}</label>`)
-    .join("");
-  const age = estEnfant ? `
-      <label>Âge
-        <select data-champ="age">
-          ${Array.from({ length: 18 }, (_, a) =>
-            `<option value="${a}" ${a === personne.age ? "selected" : ""}>${libelleAge(a)}</option>`).join("")}
-        </select>
-      </label>` : "";
-  return `
-    <div class="personne" data-groupe="${groupe}" data-index="${index}">
-      <strong data-titre>${echapper(nomPersonne(groupe, index, personne))}</strong>
-      <label>Prénom (facultatif)
-        <input type="text" data-champ="nom" maxlength="${MAX_NOM}" value="${echapper(personne.nom)}" placeholder="${groupe === "adultes" ? "Ex : Léa" : "Ex : Tom"}">
-      </label>${age}
-      <details class="menu">
-        <summary data-resume-allergies>${echapper(resumeAllergiesPersonne(personne))}</summary>
-        <div class="options">${cases}</div>
-      </details>
-    </div>`;
-}
-
-function afficherFoyer() {
-  document.getElementById("nb-adultes").textContent = etat.foyer.adultes.length;
-  document.getElementById("nb-enfants").textContent = etat.foyer.enfants.length;
-  document.getElementById("membres-foyer").innerHTML =
-    etat.foyer.adultes.map((p, i) => carteHtml("adultes", i, p)).join("") +
-    etat.foyer.enfants.map((p, i) => carteHtml("enfants", i, p)).join("");
-  majResumeFoyer();
-}
-
-function majResumeFoyer() {
-  const { adultes, enfants } = etat.foyer;
-  const facteur = etat.membres.reduce((s, m) => s + FACTEUR_PORTION[m.age], 0);
-  const parties = [];
-  if (adultes.length) parties.push(adultes.length + (adultes.length > 1 ? " adultes" : " adulte"));
-  if (enfants.length) {
-    parties.push(enfants.length + (enfants.length > 1 ? " enfants" : " enfant")
-      + " (" + enfants.map((p) => (p.age < 1 ? "< 1 an" : p.age + " an" + (p.age > 1 ? "s" : ""))).join(", ") + ")");
-  }
-  document.getElementById("foyer-resume").textContent = parties.length
-    ? `${parties.join(" et ")} · équivaut à ${formaterQuantite(facteur)} portion(s) d'adulte`
-    : "Ajoutez au moins une personne.";
-  const allergies = resumeAllergies(etat.membres);
-  document.getElementById("foyer-allergies-resume").textContent = allergies ? "Intolérances : " + allergies : "";
-}
-
-function changerAdultes(delta) {
-  const { adultes } = etat.foyer;
-  if (delta > 0 && adultes.length < MAX_ADULTES) adultes.push({ nom: "", allergies: [] });
-  if (delta < 0 && adultes.length > 0) adultes.pop();
-  majFoyer(true);
-}
-
-function changerEnfants(delta) {
-  const { enfants } = etat.foyer;
-  if (delta > 0 && enfants.length < MAX_ENFANTS) enfants.push({ nom: "", age: AGE_ENFANT_PAR_DEFAUT, allergies: [] });
-  if (delta < 0 && enfants.length > 0) enfants.pop();
-  majFoyer(true);
-}
-
-// Une modification dans la carte d'une personne : on met à jour sans reconstruire (la liste reste ouverte).
-function modifierPersonne(evenement) {
-  const champ = evenement.target.dataset.champ;
-  const carte = evenement.target.closest(".personne");
-  if (!champ || !carte) return;
-  const personne = etat.foyer[carte.dataset.groupe][Number(carte.dataset.index)];
-  if (!personne) return;
-
-  if (champ === "nom") personne.nom = evenement.target.value.trim().slice(0, MAX_NOM);
-  else if (champ === "age") personne.age = Number(evenement.target.value);
-  else if (champ === "allergie") {
-    personne.allergies = [...carte.querySelectorAll('input[data-champ="allergie"]:checked')].map((c) => c.value);
-    carte.querySelector("[data-resume-allergies]").textContent = resumeAllergiesPersonne(personne);
-  }
-  carte.querySelector("[data-titre]").textContent = nomPersonne(carte.dataset.groupe, Number(carte.dataset.index), personne);
-  majFoyer();
 }
 
 // ---------- Frigo ----------
@@ -873,21 +683,18 @@ function init() {
   construireFiltreCuisine();
   etat.foyer = foyerValide(etat.foyer);
   etat.membres = membresDepuisFoyer(etat.foyer);
+  monterFoyer(document.getElementById("foyer"), etat.foyer, (foyer, membres) => {
+    etat.foyer = foyer;
+    etat.membres = membres;
+    sauvegarder();
+  });
   construireCasesAppareils();
   construireGardeManger();
-  afficherFoyer();
   afficherFrigo();
 
   for (const btn of document.querySelectorAll("nav button")) {
     btn.addEventListener("click", () => afficherOnglet(btn.dataset.onglet));
   }
-  document.getElementById("adultes-moins").addEventListener("click", () => changerAdultes(-1));
-  document.getElementById("adultes-plus").addEventListener("click", () => changerAdultes(1));
-  document.getElementById("enfants-moins").addEventListener("click", () => changerEnfants(-1));
-  document.getElementById("enfants-plus").addEventListener("click", () => changerEnfants(1));
-  const membresFoyer = document.getElementById("membres-foyer");
-  membresFoyer.addEventListener("change", modifierPersonne);
-  membresFoyer.addEventListener("input", (e) => { if (e.target.dataset.champ === "nom") modifierPersonne(e); });
   document.getElementById("appareils").addEventListener("change", () => {
     etat.appareils = [...document.querySelectorAll('input[name="appareil"]:checked')].map((c) => c.value);
     sauvegarder();
