@@ -173,3 +173,15 @@ test("un foyer enregistré corrompu est corrigé", () => {
   assert.strictEqual(JSON.stringify(f.allergies), '["poisson"]');
   assert.strictEqual(L.foyerValide({ enfants: new Array(20).fill(5) }).enfants.length, 8);
 });
+
+test("le filtre de temps va jusqu'à 3 heures et couvre toutes les recettes", () => {
+  const foyer = [membre("adulte")];
+  const html = fs.readFileSync(path.join(dossier, "index.html"), "utf8");
+  const valeurs = [...html.matchAll(/<select id="filtre-temps">([\s\S]*?)<\/select>/g)][0][1]
+    .match(/value="(\d+)"/g).map((v) => Number(v.replace(/\D/g, "")));
+  assert.ok(valeurs.includes(180), "option 3 heures absente");
+  const plusLongue = Math.max(...L.RECETTES.map((r) => r.prep + r.cuisson));
+  assert.ok(plusLongue <= 180, `une recette dure ${plusLongue} min`);
+  const tout = L.recettesCompatibles(foyer, { type: "tout", tempsMax: 0 }).length;
+  assert.strictEqual(L.recettesCompatibles(foyer, { type: "tout", tempsMax: 180 }).length, tout);
+});
