@@ -269,6 +269,7 @@ function diagnostiquerAucune(membres, filtres) {
     ["le filtre « Végétarien »", filtres.vegetarien, { ...filtres, vegetarien: false }],
     ["le filtre « Sans four »", filtres.sansFour, { ...filtres, sansFour: false }],
     ["la limite de temps", filtres.tempsMax, { ...filtres, tempsMax: 0 }],
+    ["la limite de difficulté", filtres.difficulteMax, { ...filtres, difficulteMax: undefined }],
     ["le choix de la cuisine", filtres.cuisine && filtres.cuisine !== "toutes", { ...filtres, cuisine: "toutes" }],
     ["le type de plat", (filtres.type || "repas") !== "tout", { ...filtres, type: "tout" }],
     ["la limite due à vos appareils", filtres.appareils, { ...filtres, appareils: undefined }],
@@ -456,6 +457,7 @@ function recettesCompatibles(membres = etat.membres, filtres = {}) {
     if (filtres.sansFour && r.four) return false;
     if (filtres.appareils && !recettePossible(r, filtres.appareils)) return false;
     if (filtres.tempsMax && r.prep + r.cuisson > filtres.tempsMax) return false;
+    if (filtres.difficulteMax && NIVEAUX[r.difficulte].rang > NIVEAUX[filtres.difficulteMax].rang) return false;
     return true;
   });
 }
@@ -560,6 +562,7 @@ function lireFiltres() {
     alternatives: document.getElementById("filtre-alternatives").checked,
     sansFour: document.getElementById("filtre-sans-four").checked,
     tempsMax: Number(document.getElementById("filtre-temps").value),
+    difficulteMax: document.getElementById("filtre-difficulte").value || undefined,
   };
 }
 
@@ -575,6 +578,13 @@ function analyserRecette(recette, frigo) {
 }
 
 // Recettes qui deviennent possibles grâce à des alternatives, proposées en complément du plan.
+// Phrase qui explique le classement de difficulté d'une recette.
+function explicationNiveau(r) {
+  const raisons = r.difficulteRaisons;
+  if (r.difficulte === "facile") return "Simple : peu d'étapes, aucune technique particulière.";
+  return `${NIVEAUX[r.difficulte].libelle} : ${raisons.length ? raisons.join(", ") : "plusieurs étapes à enchaîner"}.`;
+}
+
 function htmlIdees(idees) {
   if (!idees.length) return "";
   return `<section class="idees">
@@ -584,6 +594,7 @@ function htmlIdees(idees) {
       <li>
         <div>
           <strong>${echapper(a.recette.nom)}</strong>
+          <span class="niveau niveau-${a.recette.difficulte}">${NIVEAUX[a.recette.difficulte].icone} ${NIVEAUX[a.recette.difficulte].libelle}</span>
           <div class="discret">${a.substitutions.map((s) => `${echapper(s.de.nom)} → ${echapper(s.vers.nom)}`).join(" · ")}</div>
         </div>
         <button type="button" class="petit" data-forcer="${echapper(a.recette.id)}">Ajouter</button>
@@ -692,6 +703,8 @@ function genererPlan() {
       notes.push("Bébé dans le foyer : prélever sa portion avant l'assaisonnement et la mixer si besoin.");
     }
 
+    const niveau = NIVEAUX[r.difficulte];
+    const badgeNiveau = `<span class="niveau niveau-${r.difficulte}">${niveau.icone} ${niveau.libelle}</span>`;
     const badges = [
       r.cuisine ? CUISINES[r.cuisine] : "",
       r.vegetarien ? "Végétarien" : "",
@@ -703,7 +716,8 @@ function genererPlan() {
     return `
       <article class="recette-carte">
         <h3>${echapper(r.nom)}</h3>
-        <div class="badges">${badges}</div>
+        <div class="badges">${badgeNiveau}${badges}</div>
+        <div class="discret">${echapper(explicationNiveau(r))}</div>
         ${htmlAlternatives(analyse.substitutions)}
         <div class="discret">Pour ${formaterQuantite(portionsNecessaires)} portions · couvre ${repasCouverts} repas · ${formaterQuantite(analyse.score * 100)} % des ingrédients déjà au frigo</div>
         <ul class="ingredients">${lignes}</ul>

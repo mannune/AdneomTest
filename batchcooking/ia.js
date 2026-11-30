@@ -4,7 +4,7 @@
 
 const CLE_FORMULAIRE = "batchcooking-ia-formulaire-v1";
 const CLE_RESULTAT = "batchcooking-ia-resultat-v1";
-const CHAMPS = ["cuisine", "temps"];
+const CHAMPS = ["cuisine", "temps", "difficulte"];
 const CLE_COCHES = "batchcooking-ia-coches-v1";
 const MAX_INGREDIENTS = 40;
 const MAX_LONGUEUR_FRIGO = 580; // le serveur accepte 600 caractères
@@ -69,8 +69,9 @@ function afficherRecettes(zone) {
   }
   for (const r of resultat.recettes) {
     const alternatives = r.alternatives || [];
+    const niveau = NIVEAUX[r.difficulte];
     zone.append(el("div", { classe: "recette" }, [
-      el("h3", { texte: r.nom }),
+      el("h3", { texte: r.nom }, niveau ? [el("span", { classe: `niveau niveau-${r.difficulte}`, texte: `${niveau.icone} ${niveau.libelle}` })] : []),
       el("p", { classe: "discret", texte: `${r.portions} portions · ${r.temps_total_min} min` }),
       ...(alternatives.length ? [el("div", { classe: "alternatives" }, [
         el("strong", { texte: "🔄 Alternatives adaptées à votre foyer" }),
@@ -208,7 +209,7 @@ function texteOnglet() {
     return conseils + resultat.recettes.map((r) =>
       [
         r.nom,
-        `${r.portions} portions · ${r.temps_total_min} min`,
+        `${r.portions} portions · ${r.temps_total_min} min${r.difficulte ? " · Difficulté : " + NIVEAUX[r.difficulte].libelle : ""}`,
         ...((r.alternatives || []).length
           ? ["Alternatives :", ...r.alternatives.map((a) => `- ${a.ingredient} -> ${a.remplacement} (${a.raison})`)]
           : []),
@@ -419,6 +420,7 @@ function lireFormulaire() {
     temps: Number(f.temps.value),
     frigo: frigo.join(", "),
     ustensiles: casesUstensiles().filter((c) => c.checked).map((c) => c.value),
+    difficulte_max: f.difficulte.value,
   };
 }
 
@@ -429,6 +431,7 @@ function restaurerFormulaire() {
   for (const nom of CHAMPS) {
     if (valeurs[nom] !== undefined && valeurs[nom] !== null) f[nom].value = String(valeurs[nom]);
   }
+  if (valeurs.difficulte_max) f.difficulte.value = String(valeurs.difficulte_max);
   if (Array.isArray(valeurs.frigoListe)) frigo = valeurs.frigoListe.filter((x) => typeof x === "string");
   else if (typeof valeurs.frigo === "string") ajouterIngredients(valeurs.frigo);
   afficherFrigo();

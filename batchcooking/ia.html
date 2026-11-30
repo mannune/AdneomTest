@@ -64,6 +64,15 @@
     .conseils { border: 1px solid var(--bord); border-left: 4px solid var(--vert); border-radius: 10px; padding: 4px 14px 10px; margin: 0 0 14px; }
     .conseils ul { padding-left: 18px; margin: 6px 0; }
     .conseils li { margin-bottom: 8px; font-size: 0.92rem; }
+    .niveau { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .niveau-facile { background: #d9f0e3; color: #1f5b3a; }
+    .niveau-moyen { background: #fdeccb; color: #7a5200; }
+    .niveau-difficile { background: #f9d6d2; color: #8c1d18; }
+    @media (prefers-color-scheme: dark) {
+      .niveau-facile { background: #1f3a2b; color: #a8e0c0; }
+      .niveau-moyen { background: #43361a; color: #f0d58a; }
+      .niveau-difficile { background: #4a2420; color: #f4b8b2; }
+    }
     .note { background: var(--accent-doux); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; margin: 8px 0 0; }
     .courses-barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-weight: 600; }
     .barre-progres { height: 8px; border-radius: 999px; background: var(--bord); overflow: hidden; margin-bottom: 8px; }
@@ -175,6 +184,13 @@
             <label><input type="checkbox" name="ustensile" value="congelateur"> Congélateur</label>
           </div>
         </details>
+
+        <label for="difficulte">7. Difficulté des recettes</label>
+        <select id="difficulte" name="difficulte">
+          <option value="difficile" selected>Peu importe</option>
+          <option value="moyen">Faciles et moyennes</option>
+          <option value="facile">Faciles seulement</option>
+        </select>
 
         <button class="principal" id="btn-generer" type="submit">Générer mon plan</button>
         <p class="erreur" id="erreur" role="alert" hidden></p>

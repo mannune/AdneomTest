@@ -138,6 +138,15 @@
     .conseils { background: var(--fond); border: 1px solid var(--bord); border-left: 4px solid var(--vert); border-radius: 10px; padding: 4px 14px 10px; margin: 12px 0; }
     .conseils ul { padding-left: 18px; margin: 6px 0; }
     .conseils li { margin-bottom: 8px; font-size: 0.92rem; }
+    .niveau { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-right: 4px; }
+    .niveau-facile { background: #d9f0e3; color: #1f5b3a; }
+    .niveau-moyen { background: #fdeccb; color: #7a5200; }
+    .niveau-difficile { background: #f9d6d2; color: #8c1d18; }
+    @media (prefers-color-scheme: dark) {
+      .niveau-facile { background: #1f3a2b; color: #a8e0c0; }
+      .niveau-moyen { background: #43361a; color: #f0d58a; }
+      .niveau-difficile { background: #4a2420; color: #f4b8b2; }
+    }
     .ok { color: var(--vert); }
     .alerte { color: var(--accent); font-weight: 600; }
     .vide { color: var(--gris); font-style: italic; }
@@ -235,6 +244,12 @@
           </select>
         </div>
       </div>
+      <label for="filtre-difficulte">Difficulté</label>
+      <select id="filtre-difficulte">
+        <option value="" selected>Toutes les recettes</option>
+        <option value="facile">Faciles seulement</option>
+        <option value="moyen">Faciles et moyennes</option>
+      </select>
       <label for="filtre-cuisine">Cuisine</label>
       <select id="filtre-cuisine"></select>
       <div class="checks" style="margin-top:8px">

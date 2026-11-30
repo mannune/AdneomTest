@@ -11,7 +11,7 @@ for (const f of ["recipes.js", "foyer.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, SUBSTITUTIONS, VIANDES, contraintesFoyer, adapterRecette, optionsSubstitution, conseilsNutrition, RAYONS, rayonDe, quantiteLisible, libelleArticle, grouperCourses, texteCourses, diagnostiquerAucune, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, NIVEAUX, evaluerDifficulte, SUBSTITUTIONS, VIANDES, contraintesFoyer, adapterRecette, optionsSubstitution, conseilsNutrition, RAYONS, rayonDe, quantiteLisible, libelleArticle, grouperCourses, texteCourses, diagnostiquerAucune, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
@@ -555,4 +555,47 @@ test("les conseils de nutrition suivent la composition du foyer", () => {
   assert.match(tips([{ ageAns: 4, allergies: ["lactose"] }], {}, [{ vers: { nom: "boisson de riz" } }]), /Boisson de riz/);
   // Une mention de prudence accompagne toujours les conseils.
   assert.match(tips([{ ageAns: 30, allergies: ["gluten"] }]), /avis d'un médecin/);
+});
+
+test("chaque recette a un niveau de difficulté valide et expliqué", () => {
+  for (const r of L.RECETTES) {
+    assert.ok(r.difficulte in L.NIVEAUX, `${r.id} : niveau ${r.difficulte}`);
+    assert.ok(Array.isArray(r.difficulteRaisons), r.id);
+    if (r.difficulte !== "facile") assert.ok(r.difficulteRaisons.length >= 1, `${r.id} : niveau ${r.difficulte} sans explication`);
+  }
+  const compte = (n) => L.RECETTES.filter((r) => r.difficulte === n).length;
+  assert.ok(compte("facile") >= 80 && compte("moyen") >= 20 && compte("difficile") >= 3, `${compte("facile")}/${compte("moyen")}/${compte("difficile")}`);
+  assert.strictEqual(compte("facile") + compte("moyen") + compte("difficile"), L.RECETTES.length);
+});
+
+test("le classement de difficulté est cohérent avec des cas connus", () => {
+  const niveau = (id) => L.RECETTES.find((r) => r.id === id).difficulte;
+  for (const id of ["soupe-potiron", "riz-poulet-legumes", "compote-pommes-poires", "pates-pesto", "salade-tunisienne"]) {
+    assert.strictEqual(niveau(id), "facile", id);
+  }
+  for (const id of ["lasagnes-boeuf", "lasagnes-legumes", "pizza-maison", "brik-oeuf-thon"]) assert.strictEqual(niveau(id), "difficile", id);
+  for (const id of ["risotto-champignons", "crepes", "hachis-parmentier"]) assert.strictEqual(niveau(id), "moyen", id);
+  // Une recette plus longue ou plus compliquée ne devient jamais plus facile.
+  const base = { prep: 10, ingredients: new Array(5).fill({ nom: "a" }), etapes: ["a", "b"], four: false };
+  const facile = L.evaluerDifficulte(base).points;
+  assert.ok(L.evaluerDifficulte({ ...base, prep: 40 }).points > facile);
+  assert.ok(L.evaluerDifficulte({ ...base, ingredients: new Array(10).fill({ nom: "a" }) }).points > facile);
+  assert.ok(L.evaluerDifficulte({ ...base, etapes: ["a", "b", "c", "d"] }).points > facile);
+  assert.ok(L.evaluerDifficulte({ ...base, etapes: ["Préparer la béchamel", "b"] }).points > facile);
+});
+
+test("le filtre de difficulté ne garde que les niveaux demandés", () => {
+  const foyer = [membre("adulte")];
+  const faciles = L.recettesCompatibles(foyer, { type: "tout", difficulteMax: "facile" });
+  const jusquaMoyen = L.recettesCompatibles(foyer, { type: "tout", difficulteMax: "moyen" });
+  const toutes = L.recettesCompatibles(foyer, { type: "tout" });
+  assert.ok(faciles.every((r) => r.difficulte === "facile"));
+  assert.ok(jusquaMoyen.every((r) => r.difficulte !== "difficile"));
+  assert.ok(faciles.length < jusquaMoyen.length && jusquaMoyen.length < toutes.length);
+  // Le diagnostic signale la limite de difficulté quand elle bloque.
+  const membres = [{ nom: "A", age: "adulte", allergies: [] }];
+  const filtres = { type: "tout", difficulteMax: "facile", cuisine: "tunisie", vegetarien: true, tempsMax: 30, sansFour: true, appareils: ["four"] };
+  if (L.recettesCompatibles(membres, filtres).length === 0) {
+    assert.ok(L.diagnostiquerAucune(membres, filtres).every((p) => p.nombre > 0));
+  }
 });

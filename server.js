@@ -66,6 +66,9 @@ function groupeAge(ans) {
 }
 const FACTEUR_PORTION = { "bébé": 0.4, enfant: 0.7, ado: 1, adulte: 1 };
 
+// Niveaux de difficulté (mêmes noms que recipes.js ; vérifié par les tests).
+const NIVEAUX_DIFFICULTE = { facile: 1, moyen: 2, difficile: 3 };
+
 // ---------- Entrée : les champs du formulaire ----------
 
 const AllergiesSchema = z.array(z.enum(Object.keys(ALLERGENES))).max(Object.keys(ALLERGENES).length);
@@ -82,6 +85,7 @@ const EntreeSchema = z.object({
   temps: z.number().int().min(30).max(300),
   frigo: z.string().trim().max(600),
   ustensiles: z.array(z.enum(Object.keys(USTENSILES))).max(Object.keys(USTENSILES).length).default([]),
+  difficulte_max: z.enum(Object.keys(NIVEAUX_DIFFICULTE)).default("difficile"),
 });
 
 // ---------- Sortie : structure demandée à Claude ----------
@@ -94,6 +98,7 @@ const ResultatSchema = z.object({
     ingredients: z.array(z.object({ nom: z.string(), quantite: z.string() })),
     etapes: z.array(z.string()),
     conservation: z.string(),
+    difficulte: z.enum(Object.keys(NIVEAUX_DIFFICULTE)),
     adaptations: z.string(),
     alternatives: z.array(z.object({ ingredient: z.string(), remplacement: z.string(), raison: z.string() })),
   })),
@@ -124,6 +129,7 @@ Règles :
 - Le déroulé organise la session de cuisine pour tenir dans le temps disponible : chaque ligne donne la minute de départ (0 = début), l'action et la recette concernée, en faisant avancer plusieurs recettes en parallèle.
 - Pour chaque recette, indique la durée de conservation au frigo et au congélateur de façon prudente.
 - Évite le porc et l'alcool.
+- Difficulté : chaque recette reçoit un niveau dans « difficulte ». Facile : 8 ingrédients au plus, 3 étapes simples, aucune technique particulière. Moyen : plusieurs étapes, ou une technique courante (béchamel, farce, boulettes, assemblage en couches, risotto). Difficile : technique délicate ou préparation longue (pâte à pétrir et laisser lever, feuilletage, assemblage de plusieurs préparations). Respecte la difficulté maximale indiquée dans <foyer> : jamais de recette plus difficile.
 - Alternatives : quand l'intolérance d'un membre ou une préférence (végétarien, végétalien…) touche l'ingrédient d'une recette, ne l'abandonne pas si un bon remplacement existe : adapte la recette et liste chaque remplacement dans « alternatives » (ingredient d'origine, remplacement, raison courte). Un remplacement ne doit JAMAIS contenir un allergène d'un membre du foyer (par exemple, pas de tofu si le soja est concerné, pas de boisson d'avoine si le gluten est concerné). Si aucun remplacement sûr n'existe, choisis une autre recette. Les ingrédients de la recette et la liste de courses utilisent les ingrédients de remplacement. Liste vide si aucun remplacement.
 - Nutrition : dans « conseils_nutrition », donne 3 à 6 conseils courts et prudents adaptés à CE foyer : équilibre des repas, apports à surveiller quand un aliment est exclu (calcium sans lait, fibres sans gluten, fer et vitamine B12 pour un régime végétarien ou végétalien, oméga-3 sans poisson), précautions pour les jeunes enfants. Pas de diagnostic ni de conseil médical : rappelle de s'adresser à un médecin ou à un diététicien pour une allergie diagnostiquée ou un régime strict chez l'enfant.
 - Sécurité des jeunes enfants : jamais de miel avant 1 an, pas de sel ajouté ni de piment pour les bébés, pas de fruits à coque entiers ni de morceaux durs avant 4 à 5 ans. Ne propose pas de boisson végétale pour remplacer le lait comme boisson principale d'un enfant, seulement en cuisine.
@@ -163,6 +169,7 @@ Régime alimentaire : ${e.regime || "aucun"}
 Cuisine souhaitée : ${CUISINES[e.cuisine]}
 Temps disponible pour la session de cuisine : ${e.temps} minutes
 Ingrédients déjà disponibles : ${e.frigo || "aucun renseigné"}
+Difficulté maximale des recettes : ${e.difficulte_max}
 Appareils disponibles : ${e.ustensiles.length ? e.ustensiles.map((k) => USTENSILES[k]).join(" ; ") : "aucun appareil particulier (matériel de base uniquement)"}
 </foyer>
 
@@ -203,6 +210,7 @@ async function genererFictif(entree) {
       {
         nom: "Soupe de carottes à la coriandre (exemple)",
         portions: Math.round(decrireFoyer(entree.foyer).facteur * 4),
+        difficulte: "facile",
         adaptations: entree.foyer.enfants.some((e) => e.age < 3) ? "Bébé : prélever sa portion avant d'assaisonner et mixer finement." : "",
         alternatives: [...entree.foyer.adultes, ...entree.foyer.enfants].some((m) => m.allergies.includes("lactose"))
           ? [{ ingredient: "crème fraîche", remplacement: "lait de coco", raison: "sans lait de vache, onctueux" }] : [],
@@ -213,6 +221,7 @@ async function genererFictif(entree) {
       },
       {
         nom: "Riz et poulet aux légumes (exemple)",
+        difficulte: entree.difficulte_max === "facile" ? "facile" : "moyen",
         portions: Math.round(decrireFoyer(entree.foyer).facteur * 4),
         adaptations: "",
         alternatives: [],
@@ -375,7 +384,7 @@ function creerServeur(generer = process.env.MOCK_IA ? genererFictif : genererAve
   });
 }
 
-module.exports = { creerServeur, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+module.exports = { creerServeur, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;

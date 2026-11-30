@@ -1,10 +1,10 @@
 // Tests du serveur local et de /api/generate, sans appeler l'API Anthropic.
 const test = require("node:test");
 const assert = require("node:assert");
-const { creerServeur, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE } = require("../server.js");
+const { creerServeur, NIVEAUX_DIFFICULTE, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE } = require("../server.js");
 
 const resultatType = {
-  recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours", adaptations: "", alternatives: [{ ingredient: "lait", remplacement: "boisson de riz", raison: "sans lait de vache" }] }],
+  recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours", difficulte: "facile", adaptations: "", alternatives: [{ ingredient: "lait", remplacement: "boisson de riz", raison: "sans lait de vache" }] }],
   courses: [{ rayon: "Fruits et légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }],
   deroule: [{ minute: 0, action: "Éplucher", recette: "Soupe", appareil: "" }],
   conseils_nutrition: ["Variez les légumes."],
@@ -14,7 +14,7 @@ const entreeValide = {
     adultes: [{ nom: "Léa", allergies: ["gluten"] }, { nom: "", allergies: [] }],
     enfants: [{ nom: "Tom", age: 1, allergies: ["oeufs", "arachides"] }, { nom: "", age: 9, allergies: [] }],
   },
-  regime: "végétarien", cuisine: "libre", temps: 120, frigo: "riz", ustensiles: ["plaques", "four", "cocotte_minute"],
+  regime: "végétarien", cuisine: "libre", temps: 120, frigo: "riz", ustensiles: ["plaques", "four", "cocotte_minute"], difficulte_max: "moyen",
 };
 
 async function avecServeur(generer, fn) {
@@ -187,4 +187,30 @@ test("le résultat exige les alternatives et les conseils de nutrition", () => {
   const sansAlt = JSON.parse(JSON.stringify(resultatType));
   delete sansAlt.recettes[0].alternatives;
   assert.ok(!ResultatSchema.safeParse(sansAlt).success);
+});
+
+test("la difficulté : valeurs validées, défaut « peu importe », transmise à l'IA", () => {
+  const sans = { ...entreeValide }; delete sans.difficulte_max;
+  assert.strictEqual(EntreeSchema.parse(sans).difficulte_max, "difficile");
+  assert.ok(!EntreeSchema.safeParse({ ...entreeValide, difficulte_max: "impossible" }).success);
+  assert.match(construireMessage(EntreeSchema.parse(entreeValide)), /Difficulté maximale des recettes : moyen/);
+  const faux = JSON.parse(JSON.stringify(resultatType));
+  faux.recettes[0].difficulte = "compliqué";
+  assert.ok(!ResultatSchema.safeParse(faux).success);
+  const sansNiveau = JSON.parse(JSON.stringify(resultatType));
+  delete sansNiveau.recettes[0].difficulte;
+  assert.ok(!ResultatSchema.safeParse(sansNiveau).success);
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(src, /Respecte la difficulté maximale/);
+});
+
+test("les niveaux de difficulté du serveur sont ceux de l'app", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const ctx = vm.createContext({ console });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "batchcooking", "recipes.js"), "utf8"), ctx);
+  const client = vm.runInContext("NIVEAUX", ctx);
+  assert.strictEqual(JSON.stringify(Object.keys(NIVEAUX_DIFFICULTE)), JSON.stringify(Object.keys(client)));
+  for (const [nom, rang] of Object.entries(NIVEAUX_DIFFICULTE)) assert.strictEqual(client[nom].rang, rang, nom);
 });

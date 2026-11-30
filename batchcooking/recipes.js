@@ -8,6 +8,8 @@
 // note : conseil affiché avec la recette (piment, version sans vin...).
 // type : "repas" par défaut ; "petit-dej" ou "gouter" pour les autres.
 // vegetarien : true si la recette ne contient ni viande ni poisson.
+// difficulte : "facile", "moyen" ou "difficile". Calculée automatiquement (voir evaluerDifficulte) sauf si elle est
+//   écrite dans la recette avec difficulteRaison, pour une technique que le calcul ne voit pas.
 // four : true si la recette nécessite un four.
 // plaques : false si la recette se fait sans plaques de cuisson (four seul ou sans cuisson). Absent = true.
 // prep / cuisson : durées en minutes.
@@ -194,6 +196,41 @@ const SUBSTITUTIONS = {
   "merguez": [{ nom: "pois chiches en conserve", ratio: 0.005, unite: "boîtes", note: "avec une pincée de harissa si vous aimez" }],
   "thon en conserve": [{ nom: "pois chiches en conserve", note: "écrasés grossièrement" }],
 };
+
+// ---------- Difficulté ----------
+
+const NIVEAUX = {
+  facile: { libelle: "Facile", icone: "🟢", rang: 1 },
+  moyen: { libelle: "Moyen", icone: "🟡", rang: 2 },
+  difficile: { libelle: "Difficile", icone: "🔴", rang: 3 },
+};
+
+// Techniques repérées dans les étapes : chacune ajoute de la difficulté.
+const TECHNIQUES = [
+  /béchamel/i, /lever|pétrir/i, /replier|plier/i, /en couches|alterner couches/i, /louche par louche/i,
+  /farci|évider/i, /former des (boulettes|galettes)|façonner/i, /fouett|monter en neige/i,
+];
+
+// Évalue la difficulté d'une recette : temps de préparation, nombre d'ingrédients et d'étapes,
+// techniques repérées, four et plaques utilisés ensemble. Facile jusqu'à 2,5 points, moyen jusqu'à 5.
+function evaluerDifficulte(r) {
+  let points = 0;
+  const raisons = [];
+  if (r.prep > 25) { points += 2; raisons.push(`préparation longue (${r.prep} min)`); }
+  else if (r.prep > 15) { points += 1; raisons.push(`préparation de ${r.prep} min`); }
+  const nIng = r.ingredients.length;
+  if (nIng > 8) { points += 2; raisons.push(`${nIng} ingrédients`); }
+  else if (nIng > 6) { points += 1; raisons.push(`${nIng} ingrédients`); }
+  const nEtapes = r.etapes.length;
+  if (nEtapes >= 4) { points += 2; raisons.push(`${nEtapes} étapes`); }
+  else if (nEtapes === 3) { points += 1; }
+  const texte = r.etapes.join(" ");
+  const techniques = TECHNIQUES.filter((m) => m.test(texte)).length;
+  if (techniques) { points += Math.min(2, techniques) * 1.5; raisons.push("technique à maîtriser"); }
+  if (r.four && r.plaques !== false) { points += 1; raisons.push("four et plaques à gérer en même temps"); }
+  const niveau = points <= 2.5 ? "facile" : points <= 5 ? "moyen" : "difficile";
+  return { niveau, points, raisons };
+}
 
 // Allergènes d'une recette : réunion de ceux de ses ingrédients. Un ingrédient absent du catalogue
 // est traité comme dangereux (tous les allergènes) : la recette est alors écartée pour tout foyer concerné.
@@ -897,6 +934,7 @@ const RECETTES = [
   },
   {
     id: "brik-oeuf-thon",
+    difficulte: "difficile", difficulteRaison: "feuilles fragiles à garnir et à plier sans les déchirer",
     plaques: false,
     nom: "Briks au four à l'œuf et au thon",
     cuisine: "tunisie",
@@ -968,6 +1006,7 @@ const RECETTES = [
   // ---------- Spécialités italiennes ----------
   {
     id: "risotto-champignons",
+    difficulte: "moyen", difficulteRaison: "à surveiller et à remuer pendant 20 minutes",
     nom: "Risotto aux champignons",
     cuisine: "italie",
     base: 4, groupes: TOUS, vegetarien: true, four: false,
@@ -1000,6 +1039,7 @@ const RECETTES = [
   },
   {
     id: "pizza-maison",
+    difficulte: "difficile", difficulteRaison: "pâte à pétrir et à laisser lever, à étaler",
     plaques: false,
     nom: "Pizza maison aux légumes",
     cuisine: "italie",
@@ -1153,6 +1193,7 @@ const RECETTES = [
   },
   {
     id: "crepes",
+    difficulte: "moyen", difficulteRaison: "pâte fluide et retournement à la poêle",
     nom: "Crêpes maison",
     cuisine: "france",
     type: "gouter",
@@ -1793,6 +1834,7 @@ const RECETTES = [
   },
   {
     id: "risotto-potiron",
+    difficulte: "moyen", difficulteRaison: "à surveiller et à remuer pendant 20 minutes",
     nom: "Risotto au potiron",
     cuisine: "italie",
     base: 4, groupes: TOUS, vegetarien: true, four: false,
@@ -2185,6 +2227,7 @@ const RECETTES = [
   },
   {
     id: "risotto-courgettes-petits-pois",
+    difficulte: "moyen", difficulteRaison: "à surveiller et à remuer pendant 20 minutes",
     nom: "Risotto aux courgettes et aux petits pois",
     cuisine: "italie",
     base: 4, groupes: TOUS, vegetarien: true, four: false,
@@ -2550,4 +2593,9 @@ const RECETTES = [
 ];
 
 // Les allergènes ne sont plus écrits à la main : ils sont calculés une fois pour toutes ici.
-for (const r of RECETTES) r.allergenes = allergenesDeRecette(r);
+for (const r of RECETTES) {
+  r.allergenes = allergenesDeRecette(r);
+  const evaluation = evaluerDifficulte(r);
+  r.difficulteRaisons = r.difficulteRaison ? [r.difficulteRaison] : evaluation.raisons;
+  r.difficulte = r.difficulte || evaluation.niveau;
+}
