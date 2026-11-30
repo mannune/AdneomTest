@@ -1,8 +1,7 @@
 // Base de recettes de batch cooking.
 // base : nombre de portions pour adulte produites par la recette de référence.
-// allergenes : clés utilisées pour filtrer selon les intolérances du foyer.
-//   Ils sont déclarés de façon prudente : en cas de doute (pâtes, bouillon, sauce soja...),
-//   l'allergène est listé. Toujours vérifier les étiquettes des produits achetés.
+// allergenes : calculés automatiquement à partir du catalogue INGREDIENTS (ne pas les écrire dans les recettes).
+//   Toujours vérifier les étiquettes des produits achetés.
 // groupes : tranches d'âge pour lesquelles la recette convient.
 //   'bebe' (0-3 ans), 'enfant' (3-12 ans), 'ado' (13-17 ans), 'adulte' (18+)
 // cuisine : clé de CUISINES (france, tunisie, italie, moyen-orient). Absente = "monde".
@@ -52,6 +51,59 @@ const FACTEUR_PORTION = { bebe: 0.4, enfant: 0.7, ado: 1, adulte: 1 };
 
 const TOUS_GROUPES = ["bebe", "enfant", "ado", "adulte"];
 
+// Catalogue des ingrédients : pour chacun, les allergènes qu'il contient (déclarés de façon prudente :
+// en cas de doute sur un produit transformé, l'allergène est listé). C'est la source unique des allergènes :
+// ceux de chaque recette en sont déduits. Tout ingrédient de recette doit figurer ici (vérifié par les tests).
+const INGREDIENTS = {
+  // Légumes et fruits
+  "ail": [], "aubergine": [], "carotte": [], "céleri branche": ["celeri"], "champignons": [], "chou-fleur": [],
+  "concombre": [], "courgette": [], "épinards": [], "laitue": [], "maïs": [], "navet": [], "oignon": [],
+  "patate douce": [], "petits pois": [], "poireau": [], "poivron": [], "pommes de terre": [], "potiron": [],
+  "tomate": [], "citron": [], "pomme": [], "poire": [], "dattes": [],
+  // Féculents
+  "riz": [], "riz rond": [], "pâtes": ["gluten"], "petites pâtes": ["gluten"], "semoule": ["gluten"],
+  "boulgour": ["gluten"], "farine": ["gluten"], "flocons d'avoine": ["gluten"], "nouilles": ["gluten"],
+  "chapelure": ["gluten"], "pain": ["gluten"], "pain pita": ["gluten"], "feuilles de brick": ["gluten"],
+  "feuilles de lasagne": ["gluten", "oeufs"], "gnocchis": ["gluten", "oeufs"], "pâte brisée": ["gluten", "lactose"],
+  "levure de boulanger": [],
+  // Viandes, poissons, œufs
+  "blanc de poulet": [], "cuisses de poulet": [], "escalope de dinde": [], "boeuf haché": [], "boeuf à braiser": [],
+  "boeuf à bouillir": [], "merguez": [], "oeufs": ["oeufs"], "pavé de saumon": ["poisson"],
+  "filet de cabillaud": ["poisson"], "thon en conserve": ["poisson"], "crevettes décortiquées": ["crustaces"],
+  "tofu ferme": ["soja"],
+  // Légumineuses et conserves
+  "lentilles corail": [], "lentilles vertes": [], "pois chiches en conserve": [], "haricots rouges en conserve": [],
+  "haricots blancs en conserve": [], "tomates concassées": [], "olives noires": [],
+  // Produits laitiers
+  "lait": ["lactose"], "beurre": ["lactose"], "crème fraîche": ["lactose"], "fromage frais": ["lactose"],
+  "fromage râpé": ["lactose"], "parmesan": ["lactose"], "mozzarella": ["lactose"], "feta": ["lactose"],
+  "yaourt nature": ["lactose"],
+  // Épicerie, condiments, épices
+  "huile d'olive": [], "huile de sésame": ["sesame"], "tahini": ["sesame"], "sauce soja": ["soja", "gluten"],
+  "bouillon de légumes": ["celeri"], "bouillon de boeuf": ["celeri"], "lait de coco": [], "noix de coco râpée": [],
+  "amandes en poudre": ["fruits_a_coque"], "pignons de pin": ["fruits_a_coque"], "cacao non sucré": [], "sucre": [],
+  "cannelle": [], "cumin": [], "curcuma": [], "curry doux": [], "paprika": [], "ras el hanout": [], "harissa": [],
+  "persil": [], "coriandre": [], "basilic": [], "herbes de Provence": [],
+  // Ajouts
+  "brocoli": [], "haricots verts": [], "banane": [], "filet de colin": ["poisson"], "quinoa": [], "polenta": [],
+  "ricotta": ["lactose"], "vermicelles": ["gluten"], "levure chimique": [],
+};
+
+// Allergènes d'une recette : réunion de ceux de ses ingrédients. Un ingrédient absent du catalogue
+// est traité comme dangereux (tous les allergènes) : la recette est alors écartée pour tout foyer concerné.
+function allergenesDeRecette(recette) {
+  const trouves = new Set();
+  for (const ing of recette.ingredients) {
+    const connus = INGREDIENTS[ing.nom];
+    if (!connus) {
+      console.error(`Ingrédient absent du catalogue : « ${ing.nom} » (${recette.id})`);
+      return Object.keys(ALLERGENES);
+    }
+    for (const a of connus) trouves.add(a);
+  }
+  return [...trouves].sort();
+}
+
 const I = (nom, qte, unite) => ({ nom, qte, unite });
 const TOUS = ["bebe", "enfant", "ado", "adulte"];
 const GRANDS = ["enfant", "ado", "adulte"];
@@ -61,7 +113,7 @@ const RECETTES = [
   {
     id: "chili-sin-carne",
     nom: "Chili sin carne aux haricots rouges",
-    base: 6, allergenes: [], groupes: GRANDS, vegetarien: true, four: false,
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
     prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("haricots rouges en conserve", 2, "boîtes"), I("tomates concassées", 2, "boîtes"),
@@ -77,7 +129,7 @@ const RECETTES = [
   {
     id: "gratin-courgettes-pates",
     nom: "Gratin de courgettes et pâtes",
-    base: 6, allergenes: ["gluten", "lactose", "oeufs"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 6, groupes: GRANDS, vegetarien: true, four: true,
     prep: 20, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("pâtes", 500, "g"), I("courgette", 3, "pièces"), I("oignon", 1, "pièce"),
@@ -92,7 +144,7 @@ const RECETTES = [
   {
     id: "riz-poulet-legumes",
     nom: "Riz au poulet et légumes",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: false, four: false,
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
     prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("riz", 300, "g"), I("blanc de poulet", 500, "g"), I("carotte", 3, "pièces"),
@@ -107,7 +159,7 @@ const RECETTES = [
   {
     id: "lentilles-corail",
     nom: "Dahl de lentilles corail",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("lentilles corail", 300, "g"), I("tomates concassées", 1, "boîte"), I("oignon", 1, "pièce"),
@@ -123,7 +175,7 @@ const RECETTES = [
     id: "saumon-four-legumes",
     plaques: false,
     nom: "Saumon au four et légumes rôtis",
-    base: 4, allergenes: ["poisson"], groupes: GRANDS, vegetarien: false, four: true,
+    base: 4, groupes: GRANDS, vegetarien: false, four: true,
     prep: 15, cuisson: 37, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("pavé de saumon", 4, "pièces"), I("pommes de terre", 800, "g"), I("courgette", 2, "pièces"),
@@ -137,7 +189,7 @@ const RECETTES = [
   {
     id: "omelette-four-legumes",
     nom: "Frittata aux légumes",
-    base: 4, allergenes: ["oeufs", "lactose"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("oeufs", 8, "pièces"), I("poivron", 1, "pièce"), I("épinards", 200, "g"),
@@ -152,7 +204,7 @@ const RECETTES = [
     id: "bolognaise-lentilles",
     cuisine: "italie",
     nom: "Bolognaise de lentilles vertes et pâtes",
-    base: 6, allergenes: ["gluten"], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 35, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("pâtes", 500, "g"), I("lentilles vertes", 250, "g"), I("tomates concassées", 2, "boîtes"),
@@ -169,7 +221,7 @@ const RECETTES = [
     id: "bolognaise-boeuf",
     cuisine: "italie",
     nom: "Bolognaise de bœuf et pâtes",
-    base: 6, allergenes: ["gluten"], groupes: TOUS, vegetarien: false, four: false,
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
     prep: 15, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("pâtes", 500, "g"), I("boeuf haché", 500, "g"), I("tomates concassées", 2, "boîtes"),
@@ -185,7 +237,7 @@ const RECETTES = [
   {
     id: "poulet-curry-coco",
     nom: "Poulet curry coco et riz",
-    base: 6, allergenes: [], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("riz", 300, "g"), I("blanc de poulet", 600, "g"), I("lait de coco", 40, "cl"),
@@ -201,7 +253,7 @@ const RECETTES = [
     id: "blanquette-dinde",
     cuisine: "france",
     nom: "Blanquette de dinde et carottes",
-    base: 6, allergenes: ["gluten", "lactose"], groupes: TOUS, vegetarien: false, four: false,
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
     prep: 20, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("escalope de dinde", 600, "g"), I("carotte", 4, "pièces"), I("champignons", 250, "g"),
@@ -219,7 +271,7 @@ const RECETTES = [
     plaques: false,
     cuisine: "france",
     nom: "Gratin de pommes de terre et poireaux",
-    base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: true, four: true,
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
     prep: 20, cuisson: 45, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("pommes de terre", 1, "kg"), I("poireau", 3, "pièces"), I("crème fraîche", 20, "cl"),
@@ -235,7 +287,7 @@ const RECETTES = [
     id: "hachis-parmentier",
     cuisine: "france",
     nom: "Hachis parmentier",
-    base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: false, four: true,
+    base: 6, groupes: TOUS, vegetarien: false, four: true,
     prep: 25, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("boeuf haché", 500, "g"), I("pommes de terre", 1.2, "kg"), I("oignon", 1, "pièce"),
@@ -250,7 +302,7 @@ const RECETTES = [
   {
     id: "curry-pois-chiches",
     nom: "Curry de pois chiches et épinards",
-    base: 6, allergenes: [], groupes: GRANDS, vegetarien: true, four: false,
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
     prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("pois chiches en conserve", 3, "boîtes"), I("épinards", 300, "g"), I("tomates concassées", 1, "boîte"),
@@ -265,7 +317,7 @@ const RECETTES = [
   {
     id: "curry-patate-douce",
     nom: "Curry doux de patate douce",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("patate douce", 1, "kg"), I("lait de coco", 40, "cl"), I("oignon", 1, "pièce"),
@@ -280,7 +332,7 @@ const RECETTES = [
   {
     id: "tajine-poulet",
     nom: "Tajine de poulet aux légumes et semoule",
-    base: 6, allergenes: ["gluten"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 20, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("cuisses de poulet", 6, "pièces"), I("carotte", 4, "pièces"), I("courgette", 2, "pièces"),
@@ -296,7 +348,7 @@ const RECETTES = [
     id: "couscous-legumes",
     cuisine: "tunisie",
     nom: "Couscous aux légumes et pois chiches",
-    base: 6, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
     prep: 20, cuisson: 35, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("semoule", 400, "g"), I("pois chiches en conserve", 2, "boîtes"), I("carotte", 3, "pièces"),
@@ -312,7 +364,7 @@ const RECETTES = [
   {
     id: "boulettes-sauce-tomate",
     nom: "Boulettes de bœuf, sauce tomate et riz",
-    base: 6, allergenes: ["gluten", "oeufs"], groupes: TOUS, vegetarien: false, four: false,
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
     prep: 25, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("boeuf haché", 500, "g"), I("oeufs", 1, "pièce"), I("chapelure", 50, "g"),
@@ -327,7 +379,7 @@ const RECETTES = [
   {
     id: "riz-cantonais",
     nom: "Riz cantonais au poulet",
-    base: 4, allergenes: ["oeufs", "soja", "gluten"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
     prep: 15, cuisson: 15, congelable: true, conservation: { frigo: 2, congel: 2 },
     ingredients: [
       I("riz", 250, "g"), I("blanc de poulet", 300, "g"), I("oeufs", 3, "pièces"),
@@ -342,7 +394,7 @@ const RECETTES = [
   {
     id: "wok-nouilles-tofu",
     nom: "Wok de nouilles, légumes et tofu",
-    base: 4, allergenes: ["gluten", "soja", "sesame"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 20, cuisson: 15, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("nouilles", 250, "g"), I("tofu ferme", 250, "g"), I("carotte", 2, "pièces"),
@@ -358,7 +410,7 @@ const RECETTES = [
     id: "quiche-legumes",
     cuisine: "france",
     nom: "Quiche aux légumes et fromage",
-    base: 6, allergenes: ["gluten", "lactose", "oeufs"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 6, groupes: GRANDS, vegetarien: true, four: true,
     prep: 20, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("pâte brisée", 1, "pièce"), I("courgette", 2, "pièces"), I("poireau", 1, "pièce"),
@@ -374,7 +426,7 @@ const RECETTES = [
     id: "lasagnes-legumes",
     cuisine: "italie",
     nom: "Lasagnes aux légumes",
-    base: 6, allergenes: ["gluten", "lactose", "oeufs"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 6, groupes: GRANDS, vegetarien: true, four: true,
     prep: 30, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("feuilles de lasagne", 250, "g"), I("courgette", 3, "pièces"), I("carotte", 2, "pièces"),
@@ -391,7 +443,7 @@ const RECETTES = [
     id: "lasagnes-boeuf",
     cuisine: "italie",
     nom: "Lasagnes au bœuf",
-    base: 6, allergenes: ["gluten", "lactose", "oeufs"], groupes: GRANDS, vegetarien: false, four: true,
+    base: 6, groupes: GRANDS, vegetarien: false, four: true,
     prep: 30, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("feuilles de lasagne", 250, "g"), I("boeuf haché", 500, "g"), I("tomates concassées", 2, "boîtes"),
@@ -407,7 +459,7 @@ const RECETTES = [
   {
     id: "cabillaud-patate-douce",
     nom: "Cabillaud et purée de patate douce",
-    base: 4, allergenes: ["poisson"], groupes: TOUS, vegetarien: false, four: true,
+    base: 4, groupes: TOUS, vegetarien: false, four: true,
     prep: 15, cuisson: 25, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("filet de cabillaud", 4, "pièces"), I("patate douce", 800, "g"), I("citron", 1, "pièce"),
@@ -422,7 +474,7 @@ const RECETTES = [
     id: "papillotes-cabillaud",
     plaques: false,
     nom: "Papillotes de cabillaud et légumes",
-    base: 4, allergenes: ["poisson"], groupes: GRANDS, vegetarien: false, four: true,
+    base: 4, groupes: GRANDS, vegetarien: false, four: true,
     prep: 20, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("filet de cabillaud", 4, "pièces"), I("courgette", 2, "pièces"), I("carotte", 2, "pièces"),
@@ -438,7 +490,7 @@ const RECETTES = [
     id: "pates-thon-tomate",
     cuisine: "italie",
     nom: "Pâtes au thon et à la tomate",
-    base: 4, allergenes: ["gluten", "poisson"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
     prep: 10, cuisson: 20, congelable: true, conservation: { frigo: 2, congel: 2 },
     ingredients: [
       I("pâtes", 350, "g"), I("thon en conserve", 2, "boîtes"), I("tomates concassées", 1, "boîte"),
@@ -453,7 +505,7 @@ const RECETTES = [
     id: "gratin-chou-fleur",
     cuisine: "france",
     nom: "Gratin de chou-fleur",
-    base: 6, allergenes: ["gluten", "lactose"], groupes: TOUS, vegetarien: true, four: true,
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
     prep: 20, cuisson: 30, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("chou-fleur", 1, "pièce"), I("lait", 50, "cl"), I("farine", 40, "g"),
@@ -469,7 +521,7 @@ const RECETTES = [
     id: "poulet-basquaise",
     cuisine: "france",
     nom: "Poulet basquaise et riz",
-    base: 6, allergenes: [], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 20, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("cuisses de poulet", 6, "pièces"), I("poivron", 3, "pièces"), I("tomates concassées", 2, "boîtes"),
@@ -485,7 +537,7 @@ const RECETTES = [
     id: "poulet-citron-pdt",
     plaques: false,
     nom: "Poulet au citron et pommes de terre",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: false, four: true,
+    base: 6, groupes: TOUS, vegetarien: false, four: true,
     prep: 15, cuisson: 50, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("cuisses de poulet", 6, "pièces"), I("pommes de terre", 1, "kg"), I("citron", 2, "pièces"),
@@ -499,7 +551,7 @@ const RECETTES = [
   {
     id: "crevettes-ail-riz",
     nom: "Crevettes à l'ail et riz aux petits pois",
-    base: 4, allergenes: ["crustaces"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
     prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 1, congel: 0 },
     ingredients: [
       I("crevettes décortiquées", 400, "g"), I("riz", 250, "g"), I("petits pois", 150, "g"),
@@ -514,7 +566,7 @@ const RECETTES = [
   {
     id: "salade-lentilles-feta",
     nom: "Salade de lentilles, carottes et feta",
-    base: 4, allergenes: ["lactose"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 15, cuisson: 20, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("lentilles vertes", 250, "g"), I("carotte", 2, "pièces"), I("feta", 150, "g"),
@@ -530,7 +582,7 @@ const RECETTES = [
     id: "ratatouille-riz",
     cuisine: "france",
     nom: "Ratatouille et riz",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 20, cuisson: 40, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("courgette", 3, "pièces"), I("aubergine", 2, "pièces"), I("poivron", 2, "pièces"),
@@ -548,7 +600,7 @@ const RECETTES = [
     plaques: false,
     cuisine: "moyen-orient",
     nom: "Taboulé de boulgour",
-    base: 6, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
     prep: 20, cuisson: 0, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("boulgour", 300, "g"), I("tomate", 4, "pièces"), I("concombre", 1, "pièce"),
@@ -565,7 +617,7 @@ const RECETTES = [
   {
     id: "soupe-potiron",
     nom: "Velouté de potiron",
-    base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("potiron", 1, "kg"), I("pommes de terre", 2, "pièces"), I("oignon", 1, "pièce"),
@@ -580,7 +632,7 @@ const RECETTES = [
     id: "soupe-poireaux-pdt",
     cuisine: "france",
     nom: "Soupe poireaux et pommes de terre",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("poireau", 4, "pièces"), I("pommes de terre", 600, "g"), I("huile d'olive", 1, "c. à soupe"),
@@ -593,7 +645,7 @@ const RECETTES = [
   {
     id: "soupe-carottes-coriandre",
     nom: "Soupe de carottes à la coriandre",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("carotte", 8, "pièces"), I("oignon", 1, "pièce"), I("pommes de terre", 1, "pièce"),
@@ -607,7 +659,7 @@ const RECETTES = [
   {
     id: "soupe-legumes-verts",
     nom: "Soupe de légumes verts",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 20, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("courgette", 3, "pièces"), I("épinards", 200, "g"), I("pommes de terre", 2, "pièces"),
@@ -622,7 +674,7 @@ const RECETTES = [
     id: "minestrone",
     cuisine: "italie",
     nom: "Minestrone de légumes et petites pâtes",
-    base: 6, allergenes: ["gluten", "celeri"], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 20, cuisson: 30, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("carotte", 3, "pièces"), I("courgette", 2, "pièces"), I("céleri branche", 3, "pièces"),
@@ -641,7 +693,7 @@ const RECETTES = [
     id: "porridge-pommes",
     type: "petit-dej",
     nom: "Porridge d'avoine aux pommes",
-    base: 4, allergenes: ["gluten", "lactose"], groupes: TOUS, vegetarien: true, four: false,
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
     prep: 5, cuisson: 10, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("flocons d'avoine", 200, "g"), I("lait", 80, "cl"), I("pomme", 4, "pièces"),
@@ -656,7 +708,7 @@ const RECETTES = [
     id: "compote-pommes-poires",
     type: "gouter",
     nom: "Compote maison pommes-poires",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 20, congelable: true, conservation: { frigo: 4, congel: 6 },
     ingredients: [
       I("pomme", 6, "pièces"), I("poire", 4, "pièces"), I("cannelle", 1, "c. à café"),
@@ -671,7 +723,7 @@ const RECETTES = [
     plaques: false,
     type: "gouter",
     nom: "Boules d'énergie dattes et amandes",
-    base: 6, allergenes: ["fruits_a_coque"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
     prep: 15, cuisson: 0, congelable: true, conservation: { frigo: 7, congel: 3 },
     ingredients: [
       I("dattes", 200, "g"), I("amandes en poudre", 100, "g"), I("noix de coco râpée", 30, "g"),
@@ -688,7 +740,7 @@ const RECETTES = [
     id: "chakchouka",
     nom: "Chakchouka aux poivrons et œufs",
     cuisine: "tunisie",
-    base: 4, allergenes: ["oeufs"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 10, cuisson: 25, congelable: false, conservation: { frigo: 2, congel: 0 },
     note: "Harissa à ajouter à table pour les adultes : la version de base n'est pas piquante.",
     ingredients: [
@@ -706,7 +758,7 @@ const RECETTES = [
     id: "lablabi",
     nom: "Lablabi (soupe tunisienne de pois chiches)",
     cuisine: "tunisie",
-    base: 4, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 3, congel: 0 },
     note: "Servir le pain à part, sinon il se détrempe au stockage. Harissa à ajouter à table.",
     ingredients: [
@@ -723,7 +775,7 @@ const RECETTES = [
     id: "couscous-tunisien-poulet",
     nom: "Couscous tunisien au poulet et pois chiches",
     cuisine: "tunisie",
-    base: 6, allergenes: ["gluten"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 25, cuisson: 50, congelable: true, conservation: { frigo: 3, congel: 3 },
     note: "Harissa à ajouter à table pour les adultes.",
     ingredients: [
@@ -742,7 +794,7 @@ const RECETTES = [
     plaques: false,
     nom: "Briks au four à l'œuf et au thon",
     cuisine: "tunisie",
-    base: 4, allergenes: ["gluten", "oeufs", "poisson"], groupes: GRANDS, vegetarien: false, four: true,
+    base: 4, groupes: GRANDS, vegetarien: false, four: true,
     prep: 25, cuisson: 15, congelable: false, conservation: { frigo: 1, congel: 0 },
     note: "À manger frais. Version au four, plus légère que la friture.",
     ingredients: [
@@ -759,7 +811,7 @@ const RECETTES = [
     id: "ojja-merguez",
     nom: "Ojja aux merguez",
     cuisine: "tunisie",
-    base: 4, allergenes: ["oeufs"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
     prep: 10, cuisson: 25, congelable: false, conservation: { frigo: 2, congel: 0 },
     note: "Les merguez sont épicées : choisir une version douce ou les remplacer par de la viande hachée pour les enfants. Vérifier l'étiquette.",
     ingredients: [
@@ -777,7 +829,7 @@ const RECETTES = [
     plaques: false,
     nom: "Salade méchouia (poivrons et tomates grillés)",
     cuisine: "tunisie",
-    base: 4, allergenes: [], groupes: GRANDS, vegetarien: true, four: true,
+    base: 4, groupes: GRANDS, vegetarien: true, four: true,
     prep: 20, cuisson: 30, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("poivron", 4, "pièces"), I("tomate", 3, "pièces"), I("ail", 2, "gousses"),
@@ -793,7 +845,7 @@ const RECETTES = [
     id: "chorba-tunisienne",
     nom: "Chorba tunisienne au poulet",
     cuisine: "tunisie",
-    base: 6, allergenes: ["gluten"], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 15, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 2 },
     note: "Pour congeler, ne pas ajouter les pâtes : les cuire au moment de réchauffer.",
     ingredients: [
@@ -812,7 +864,7 @@ const RECETTES = [
     id: "risotto-champignons",
     nom: "Risotto aux champignons",
     cuisine: "italie",
-    base: 4, allergenes: ["lactose", "celeri"], groupes: TOUS, vegetarien: true, four: false,
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 30, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("riz rond", 300, "g"), I("champignons", 400, "g"), I("oignon", 1, "pièce"),
@@ -828,7 +880,7 @@ const RECETTES = [
     id: "gnocchis-tomate",
     nom: "Gnocchis sauce tomate et basilic",
     cuisine: "italie",
-    base: 4, allergenes: ["gluten", "oeufs", "lactose"], groupes: TOUS, vegetarien: true, four: false,
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
     ingredients: [
       I("gnocchis", 800, "g"), I("tomates concassées", 2, "boîtes"), I("oignon", 1, "pièce"),
@@ -845,7 +897,7 @@ const RECETTES = [
     plaques: false,
     nom: "Pizza maison aux légumes",
     cuisine: "italie",
-    base: 4, allergenes: ["gluten", "lactose"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 4, groupes: GRANDS, vegetarien: true, four: true,
     prep: 30, cuisson: 15, congelable: true, conservation: { frigo: 2, congel: 2 },
     note: "Pâte à préparer 1 heure avant pour qu'elle lève.",
     ingredients: [
@@ -863,7 +915,7 @@ const RECETTES = [
     plaques: false,
     nom: "Parmigiana d'aubergines",
     cuisine: "italie",
-    base: 6, allergenes: ["lactose"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 6, groupes: GRANDS, vegetarien: true, four: true,
     prep: 25, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("aubergine", 4, "pièces"), I("tomates concassées", 2, "boîtes"), I("mozzarella", 250, "g"),
@@ -879,7 +931,7 @@ const RECETTES = [
     id: "pates-pesto",
     nom: "Pâtes au pesto maison",
     cuisine: "italie",
-    base: 4, allergenes: ["gluten", "lactose", "fruits_a_coque"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 15, cuisson: 12, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("pâtes", 400, "g"), I("basilic", 1, "botte"), I("pignons de pin", 40, "g"),
@@ -894,7 +946,7 @@ const RECETTES = [
     id: "pasta-e-fagioli",
     nom: "Pasta e fagioli (soupe de haricots et pâtes)",
     cuisine: "italie",
-    base: 6, allergenes: ["gluten", "celeri"], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("haricots blancs en conserve", 2, "boîtes"), I("petites pâtes", 150, "g"), I("tomates concassées", 1, "boîte"),
@@ -911,7 +963,7 @@ const RECETTES = [
     id: "poulet-cacciatore",
     nom: "Poulet cacciatore aux olives",
     cuisine: "italie",
-    base: 6, allergenes: [], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 15, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("cuisses de poulet", 6, "pièces"), I("poivron", 2, "pièces"), I("tomates concassées", 2, "boîtes"),
@@ -929,7 +981,7 @@ const RECETTES = [
     id: "boeuf-bourguignon",
     nom: "Bœuf bourguignon",
     cuisine: "france",
-    base: 6, allergenes: ["gluten", "celeri"], groupes: TOUS, vegetarien: false, four: false,
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
     prep: 25, cuisson: 120, congelable: true, conservation: { frigo: 3, congel: 3 },
     note: "Version sans vin, adaptée aux enfants. Pour les adultes, remplacer la moitié du bouillon par du vin rouge.",
     ingredients: [
@@ -948,7 +1000,7 @@ const RECETTES = [
     plaques: false,
     nom: "Gratin dauphinois",
     cuisine: "france",
-    base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: true, four: true,
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
     prep: 20, cuisson: 75, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("pommes de terre", 1.2, "kg"), I("crème fraîche", 40, "cl"), I("lait", 20, "cl"),
@@ -964,7 +1016,7 @@ const RECETTES = [
     id: "soupe-oignon-gratinee",
     nom: "Soupe à l'oignon gratinée",
     cuisine: "france",
-    base: 6, allergenes: ["gluten", "lactose", "celeri"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 6, groupes: GRANDS, vegetarien: true, four: true,
     prep: 20, cuisson: 50, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("oignon", 8, "pièces"), I("beurre", 40, "g"), I("farine", 20, "g"),
@@ -980,7 +1032,7 @@ const RECETTES = [
     id: "pot-au-feu",
     nom: "Pot-au-feu",
     cuisine: "france",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: false, four: false,
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
     prep: 25, cuisson: 150, congelable: true, conservation: { frigo: 3, congel: 3 },
     note: "Le bouillon peut servir de base à une soupe avec des vermicelles les jours suivants.",
     ingredients: [
@@ -998,7 +1050,7 @@ const RECETTES = [
     nom: "Crêpes maison",
     cuisine: "france",
     type: "gouter",
-    base: 6, allergenes: ["gluten", "oeufs", "lactose"], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 20, congelable: true, conservation: { frigo: 3, congel: 2 },
     note: "Environ 12 crêpes. Intercaler du papier cuisson avant de congeler.",
     ingredients: [
@@ -1015,7 +1067,7 @@ const RECETTES = [
     nom: "Clafoutis aux pommes",
     cuisine: "france",
     type: "gouter",
-    base: 6, allergenes: ["gluten", "oeufs", "lactose"], groupes: TOUS, vegetarien: true, four: true,
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
     prep: 15, cuisson: 35, congelable: false, conservation: { frigo: 3, congel: 0 },
     ingredients: [
       I("pomme", 4, "pièces"), I("oeufs", 3, "pièces"), I("farine", 100, "g"),
@@ -1031,7 +1083,7 @@ const RECETTES = [
     id: "veloute-champignons",
     nom: "Velouté de champignons",
     cuisine: "france",
-    base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("champignons", 500, "g"), I("pommes de terre", 2, "pièces"), I("oignon", 1, "pièce"),
@@ -1049,7 +1101,7 @@ const RECETTES = [
     plaques: false,
     nom: "Houmous maison et crudités",
     cuisine: "moyen-orient",
-    base: 6, allergenes: ["sesame"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
     prep: 15, cuisson: 0, congelable: true, conservation: { frigo: 5, congel: 2 },
     ingredients: [
       I("pois chiches en conserve", 2, "boîtes"), I("tahini", 3, "c. à soupe"), I("citron", 1, "pièce"),
@@ -1066,7 +1118,7 @@ const RECETTES = [
     plaques: false,
     nom: "Falafels au four",
     cuisine: "moyen-orient",
-    base: 4, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: true,
+    base: 4, groupes: GRANDS, vegetarien: true, four: true,
     prep: 20, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("pois chiches en conserve", 2, "boîtes"), I("oignon", 1, "pièce"), I("ail", 2, "gousses"),
@@ -1082,7 +1134,7 @@ const RECETTES = [
     id: "mujaddara",
     nom: "Mujaddara (lentilles, riz et oignons caramélisés)",
     cuisine: "moyen-orient",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 40, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("lentilles vertes", 250, "g"), I("riz", 200, "g"), I("oignon", 4, "pièces"),
@@ -1098,7 +1150,7 @@ const RECETTES = [
     id: "kefta-riz",
     nom: "Kefta de bœuf aux épices et riz",
     cuisine: "moyen-orient",
-    base: 6, allergenes: [], groupes: GRANDS, vegetarien: false, four: false,
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
     prep: 20, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
     ingredients: [
       I("boeuf haché", 500, "g"), I("oignon", 1, "pièce"), I("persil", 1, "botte"),
@@ -1115,7 +1167,7 @@ const RECETTES = [
     id: "shish-taouk",
     nom: "Shish taouk (poulet mariné au yaourt) et riz",
     cuisine: "moyen-orient",
-    base: 6, allergenes: ["lactose"], groupes: GRANDS, vegetarien: false, four: true,
+    base: 6, groupes: GRANDS, vegetarien: false, four: true,
     prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
     note: "Mariner le poulet plusieurs heures, ou la veille, pour plus de goût.",
     ingredients: [
@@ -1132,7 +1184,7 @@ const RECETTES = [
     id: "fattoush",
     nom: "Fattoush (salade libanaise au pain grillé)",
     cuisine: "moyen-orient",
-    base: 4, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: false,
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
     prep: 20, cuisson: 5, congelable: false, conservation: { frigo: 1, congel: 0 },
     note: "Ajouter le pain grillé au dernier moment pour qu'il reste croustillant.",
     ingredients: [
@@ -1149,7 +1201,7 @@ const RECETTES = [
     id: "shorbat-adas",
     nom: "Shorbat adas (soupe de lentilles corail au citron)",
     cuisine: "moyen-orient",
-    base: 6, allergenes: [], groupes: TOUS, vegetarien: true, four: false,
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
     prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
     ingredients: [
       I("lentilles corail", 300, "g"), I("carotte", 2, "pièces"), I("oignon", 1, "pièce"),
@@ -1161,4 +1213,620 @@ const RECETTES = [
       "Ajouter le jus de citron au moment de servir.",
     ],
   },
+
+  // ---------- Compléments : bébés, sans gluten, sans lait, végétarien, cuisines ----------
+  {
+    id: "puree-poulet-carottes",
+    nom: "Purée de poulet, carottes et pommes de terre",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 2, congel: 3 },
+    note: "Pour les bébés : mixer finement, sans sel ajouté.",
+    ingredients: [
+      I("blanc de poulet", 400, "g"), I("carotte", 4, "pièces"), I("pommes de terre", 600, "g"),
+      I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire carottes et pommes de terre en morceaux à l'eau ou à la vapeur, 20 minutes.",
+      "Cuire le poulet coupé en dés, 10 minutes, bien à cœur.",
+      "Écraser ou mixer le tout avec un peu d'eau de cuisson et l'huile.",
+    ],
+  },
+  {
+    id: "potage-legumes-hiver",
+    nom: "Potage de légumes d'hiver",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 20, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("carotte", 3, "pièces"), I("navet", 2, "pièces"), I("poireau", 2, "pièces"),
+      I("pommes de terre", 3, "pièces"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Éplucher et couper tous les légumes.",
+      "Cuire dans 1,2 L d'eau 30 minutes, mixer avec l'huile d'olive.",
+    ],
+  },
+  {
+    id: "riz-au-lait",
+    nom: "Riz au lait à la cannelle",
+    cuisine: "france", type: "gouter",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 5, cuisson: 40, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("riz rond", 150, "g"), I("lait", 100, "cl"), I("sucre", 60, "g"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Porter le lait à frémissement avec le riz.",
+      "Cuire 35 à 40 minutes à feu très doux en remuant, ajouter le sucre et la cannelle.",
+    ],
+  },
+  {
+    id: "boulettes-poulet-courgette",
+    nom: "Boulettes de poulet et courgette au four",
+    base: 6, groupes: TOUS, vegetarien: false, four: true, plaques: false,
+    prep: 20, cuisson: 20, congelable: true, conservation: { frigo: 3, congel: 3 },
+    note: "Pour les petits, bien écraser les boulettes à la fourchette.",
+    ingredients: [
+      I("blanc de poulet", 500, "g"), I("courgette", 2, "pièces"), I("oeufs", 1, "pièce"),
+      I("chapelure", 40, "g"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Hacher le poulet, râper les courgettes et les presser.",
+      "Mélanger avec l'œuf et la chapelure, former des boulettes.",
+      "Cuire 20 minutes à 190 °C sur une plaque huilée.",
+    ],
+  },
+  {
+    id: "colin-riz-brocolis",
+    nom: "Colin, riz et brocolis",
+    base: 4, groupes: TOUS, vegetarien: false, four: false,
+    prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
+    note: "Vérifier l'absence d'arêtes pour les petits.",
+    ingredients: [
+      I("filet de colin", 4, "pièces"), I("riz", 250, "g"), I("brocoli", 1, "pièce"),
+      I("citron", 1, "pièce"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire le riz.",
+      "Cuire brocolis et colin à la vapeur, 10 à 12 minutes.",
+      "Servir avec un filet d'huile et un peu de citron.",
+    ],
+  },
+  {
+    id: "gratin-courgettes-riz",
+    nom: "Gratin de courgettes et riz",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
+    prep: 15, cuisson: 35, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("riz", 250, "g"), I("courgette", 3, "pièces"), I("crème fraîche", 15, "cl"),
+      I("fromage râpé", 80, "g"),
+    ],
+    etapes: [
+      "Cuire le riz.",
+      "Faire revenir les courgettes en rondelles 10 minutes.",
+      "Mélanger riz, courgettes et crème, couvrir de fromage, gratiner 20 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "poulet-roti-haricots-verts",
+    nom: "Poulet rôti, haricots verts et pommes de terre",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: false, four: true, plaques: false,
+    prep: 15, cuisson: 50, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("cuisses de poulet", 6, "pièces"), I("haricots verts", 600, "g"), I("pommes de terre", 800, "g"),
+      I("ail", 3, "gousses"), I("huile d'olive", 2, "c. à soupe"), I("herbes de Provence", 1, "c. à café"),
+    ],
+    etapes: [
+      "Disposer poulet, pommes de terre en morceaux, ail, huile et herbes sur une plaque.",
+      "Cuire 30 minutes à 200 °C, ajouter les haricots verts, cuire 20 minutes de plus.",
+    ],
+  },
+  {
+    id: "compote-pomme-banane",
+    nom: "Compote pomme-banane",
+    type: "gouter",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: true, conservation: { frigo: 4, congel: 6 },
+    note: "Sans sucre ajouté.",
+    ingredients: [
+      I("pomme", 6, "pièces"), I("banane", 2, "pièces"),
+    ],
+    etapes: [
+      "Cuire les pommes en morceaux à couvert 15 minutes avec un fond d'eau.",
+      "Ajouter les bananes en rondelles, écraser ou mixer.",
+    ],
+  },
+  {
+    id: "veloute-brocolis",
+    nom: "Velouté de brocolis et pommes de terre",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 20, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("brocoli", 2, "pièces"), I("pommes de terre", 2, "pièces"), I("oignon", 1, "pièce"),
+      I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire suer l'oignon, ajouter pommes de terre en dés, brocolis et 1 L d'eau.",
+      "Cuire 20 minutes, mixer avec l'huile.",
+    ],
+  },
+  {
+    id: "petits-pois-francaise",
+    nom: "Petits pois à la française",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("petits pois", 600, "g"), I("carotte", 2, "pièces"), I("oignon", 2, "pièces"),
+      I("laitue", 1, "pièce"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignons et carottes en rondelles dans l'huile.",
+      "Ajouter petits pois, laitue en lanières et un verre d'eau, mijoter 20 minutes à couvert.",
+    ],
+  },
+  {
+    id: "parmentier-patate-douce",
+    nom: "Parmentier de patate douce, sans lait",
+    base: 6, groupes: TOUS, vegetarien: false, four: true,
+    prep: 25, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("boeuf haché", 500, "g"), I("patate douce", 1.2, "kg"), I("oignon", 1, "pièce"),
+      I("lait de coco", 10, "cl"), I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire les patates douces, les écraser avec le lait de coco et un peu d'huile.",
+      "Faire revenir oignon et bœuf haché.",
+      "Étaler la viande dans un plat, couvrir de purée, cuire 25 minutes à 190 °C.",
+    ],
+  },
+  {
+    id: "haricots-blancs-tomate",
+    nom: "Haricots blancs à la tomate",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("haricots blancs en conserve", 3, "boîtes"), I("tomates concassées", 1, "boîte"),
+      I("oignon", 1, "pièce"), I("ail", 2, "gousses"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignon et ail dans l'huile.",
+      "Ajouter tomates et haricots égouttés, mijoter 20 minutes. Écraser un peu pour les petits.",
+    ],
+  },
+  {
+    id: "tortilla-pommes-de-terre",
+    nom: "Tortilla de pommes de terre",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 20, cuisson: 30, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("pommes de terre", 800, "g"), I("oeufs", 6, "pièces"), I("oignon", 2, "pièces"),
+      I("huile d'olive", 4, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire pommes de terre en lamelles et oignons dans l'huile, 15 minutes à feu doux.",
+      "Mélanger avec les œufs battus, verser dans la poêle, cuire 6 minutes de chaque côté.",
+    ],
+  },
+  {
+    id: "riz-saute-legumes-oeufs",
+    nom: "Riz sauté aux légumes et aux œufs",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 15, congelable: true, conservation: { frigo: 2, congel: 2 },
+    ingredients: [
+      I("riz", 300, "g"), I("oeufs", 4, "pièces"), I("carotte", 2, "pièces"),
+      I("petits pois", 150, "g"), I("oignon", 1, "pièce"), I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire le riz et le laisser refroidir.",
+      "Faire sauter oignon, carottes en dés et petits pois.",
+      "Ajouter le riz, puis les œufs brouillés, mélanger à feu vif.",
+    ],
+  },
+  {
+    id: "curry-legumes-coco",
+    nom: "Curry de légumes au lait de coco",
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
+    prep: 20, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("courgette", 2, "pièces"), I("carotte", 3, "pièces"), I("pommes de terre", 3, "pièces"),
+      I("lait de coco", 40, "cl"), I("curry doux", 2, "c. à café"), I("oignon", 1, "pièce"),
+    ],
+    etapes: [
+      "Faire revenir l'oignon avec le curry.",
+      "Ajouter les légumes en dés et le lait de coco, cuire 25 minutes à couvert.",
+    ],
+  },
+  {
+    id: "saumon-riz-brocolis",
+    nom: "Saumon, riz et brocolis",
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("pavé de saumon", 4, "pièces"), I("riz", 250, "g"), I("brocoli", 1, "pièce"), I("citron", 1, "pièce"),
+    ],
+    etapes: [
+      "Cuire le riz.",
+      "Cuire saumon et brocolis à la vapeur, 12 minutes.",
+      "Arroser de jus de citron.",
+    ],
+  },
+  {
+    id: "veloute-potiron-coco",
+    nom: "Velouté de potiron au lait de coco",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("potiron", 1, "kg"), I("oignon", 1, "pièce"), I("lait de coco", 20, "cl"), I("curcuma", 1, "c. à café"),
+    ],
+    etapes: [
+      "Cuire potiron et oignon dans 1 L d'eau 25 minutes.",
+      "Mixer avec le lait de coco et le curcuma.",
+    ],
+  },
+  {
+    id: "salade-riz-thon",
+    nom: "Salade de riz au thon et au maïs",
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 15, cuisson: 15, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("riz", 250, "g"), I("thon en conserve", 2, "boîtes"), I("maïs", 1, "boîte"), I("tomate", 3, "pièces"),
+      I("huile d'olive", 2, "c. à soupe"), I("citron", 1, "pièce"),
+    ],
+    etapes: [
+      "Cuire le riz et le laisser refroidir.",
+      "Mélanger avec thon émietté, maïs et tomates en dés.",
+      "Assaisonner d'huile et de citron.",
+    ],
+  },
+  {
+    id: "quinoa-legumes-rotis",
+    nom: "Quinoa aux légumes rôtis et pois chiches",
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
+    prep: 20, cuisson: 30, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("quinoa", 250, "g"), I("courgette", 2, "pièces"), I("poivron", 2, "pièces"), I("carotte", 2, "pièces"),
+      I("pois chiches en conserve", 1, "boîte"), I("huile d'olive", 3, "c. à soupe"),
+    ],
+    etapes: [
+      "Rôtir les légumes en dés avec l'huile, 30 minutes à 200 °C.",
+      "Cuire le quinoa 12 minutes dans deux fois son volume d'eau.",
+      "Mélanger avec les légumes et les pois chiches.",
+    ],
+  },
+  {
+    id: "poulet-legumes-hiver-four",
+    nom: "Poulet et légumes d'hiver au four",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: false, four: true, plaques: false,
+    prep: 20, cuisson: 55, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("cuisses de poulet", 6, "pièces"), I("carotte", 4, "pièces"), I("navet", 2, "pièces"),
+      I("pommes de terre", 600, "g"), I("oignon", 2, "pièces"), I("herbes de Provence", 1, "c. à café"),
+    ],
+    etapes: [
+      "Couper les légumes en gros morceaux et les disposer avec le poulet dans un plat.",
+      "Ajouter herbes et un filet d'eau, cuire 55 minutes à 190 °C.",
+    ],
+  },
+  {
+    id: "polenta-tomate-champignons",
+    nom: "Polenta, sauce tomate et champignons",
+    cuisine: "italie",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 30, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("polenta", 250, "g"), I("champignons", 400, "g"), I("tomates concassées", 2, "boîtes"),
+      I("oignon", 1, "pièce"), I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignon et champignons, ajouter les tomates, mijoter 20 minutes.",
+      "Cuire la polenta dans 1 L d'eau salée en remuant, 10 minutes.",
+      "Servir la sauce sur la polenta.",
+    ],
+  },
+  {
+    id: "pates-legumes-tomate",
+    nom: "Pâtes aux légumes et à la tomate",
+    cuisine: "italie",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("pâtes", 500, "g"), I("courgette", 2, "pièces"), I("poivron", 1, "pièce"),
+      I("tomates concassées", 2, "boîtes"), I("oignon", 1, "pièce"), I("ail", 2, "gousses"),
+      I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignon, ail, courgette et poivron en dés.",
+      "Ajouter les tomates, mijoter 15 minutes.",
+      "Cuire les pâtes, mélanger avec la sauce.",
+    ],
+  },
+  {
+    id: "boulgour-legumes-pois-chiches",
+    nom: "Boulgour aux légumes et pois chiches",
+    cuisine: "moyen-orient",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("boulgour", 300, "g"), I("courgette", 2, "pièces"), I("carotte", 2, "pièces"),
+      I("pois chiches en conserve", 1, "boîte"), I("tomates concassées", 1, "boîte"), I("oignon", 1, "pièce"),
+      I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Faire revenir oignon, carottes et courgettes en dés avec le cumin.",
+      "Ajouter tomates, pois chiches et boulgour, couvrir d'eau à hauteur, cuire 15 minutes.",
+    ],
+  },
+  {
+    id: "soupe-au-pistou",
+    nom: "Soupe au pistou",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 25, cuisson: 35, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("haricots blancs en conserve", 1, "boîte"), I("haricots verts", 300, "g"), I("courgette", 2, "pièces"),
+      I("carotte", 2, "pièces"), I("pommes de terre", 2, "pièces"), I("petites pâtes", 100, "g"),
+      I("basilic", 1, "botte"), I("ail", 2, "gousses"), I("huile d'olive", 3, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire les légumes en dés dans 1,5 L d'eau 25 minutes.",
+      "Ajouter haricots blancs et pâtes, cuire 8 minutes.",
+      "Piler le basilic, l'ail et l'huile en pistou, en ajouter dans chaque bol.",
+    ],
+  },
+  {
+    id: "gateau-yaourt",
+    nom: "Gâteau au yaourt",
+    cuisine: "france", type: "gouter",
+    base: 8, groupes: TOUS, vegetarien: true, four: true, plaques: false,
+    prep: 10, cuisson: 35, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("yaourt nature", 125, "g"), I("farine", 190, "g"), I("sucre", 120, "g"), I("oeufs", 3, "pièces"),
+      I("huile d'olive", 6, "c. à soupe"), I("levure chimique", 1, "pièce"),
+    ],
+    etapes: [
+      "Mélanger le yaourt, le sucre, les œufs et l'huile.",
+      "Ajouter farine et levure, verser dans un moule, cuire 35 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "tajine-tunisien",
+    nom: "Tajine tunisien au poulet (omelette au four)",
+    cuisine: "tunisie",
+    base: 6, groupes: GRANDS, vegetarien: false, four: true,
+    prep: 20, cuisson: 40, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("blanc de poulet", 400, "g"), I("oeufs", 8, "pièces"), I("fromage râpé", 100, "g"),
+      I("persil", 1, "botte"), I("pommes de terre", 2, "pièces"),
+    ],
+    etapes: [
+      "Cuire le poulet en dés et les pommes de terre en petits cubes.",
+      "Battre les œufs avec fromage et persil, mélanger avec poulet et pommes de terre.",
+      "Cuire 35 minutes à 180 °C jusqu'à ce que ce soit ferme et doré.",
+    ],
+  },
+  {
+    id: "salade-tunisienne",
+    nom: "Salade tunisienne au thon",
+    cuisine: "tunisie",
+    base: 4, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 15, cuisson: 0, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("tomate", 4, "pièces"), I("concombre", 2, "pièces"), I("oignon", 1, "pièce"), I("thon en conserve", 1, "boîte"),
+      I("olives noires", 100, "g"), I("huile d'olive", 3, "c. à soupe"), I("citron", 1, "pièce"),
+    ],
+    etapes: [
+      "Couper tomates, concombres et oignon en petits dés.",
+      "Ajouter thon et olives, assaisonner d'huile et de citron.",
+    ],
+  },
+  {
+    id: "riz-djerbien",
+    nom: "Riz djerbien aux légumes et pois chiches",
+    cuisine: "tunisie",
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
+    prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("riz", 300, "g"), I("pois chiches en conserve", 1, "boîte"), I("tomates concassées", 1, "boîte"),
+      I("carotte", 2, "pièces"), I("oignon", 1, "pièce"), I("curcuma", 1, "c. à café"),
+      I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignon et carottes en dés avec le curcuma.",
+      "Ajouter tomates, pois chiches, riz et 50 cl d'eau, cuire 18 minutes à couvert.",
+    ],
+  },
+  {
+    id: "boulettes-poulet-tunisienne",
+    nom: "Boulettes de poulet à la tunisienne, sauce tomate",
+    cuisine: "tunisie",
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 25, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("blanc de poulet", 500, "g"), I("oeufs", 1, "pièce"), I("chapelure", 40, "g"), I("persil", 1, "botte"),
+      I("tomates concassées", 2, "boîtes"), I("oignon", 1, "pièce"), I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Hacher le poulet, mélanger avec l'œuf, la chapelure, le persil et le cumin, former des boulettes.",
+      "Les dorer, ajouter oignon et tomates, mijoter 20 minutes.",
+    ],
+  },
+  {
+    id: "soupe-tomate-basilic",
+    nom: "Soupe de tomates et basilic",
+    cuisine: "italie",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("tomates concassées", 3, "boîtes"), I("oignon", 1, "pièce"), I("carotte", 1, "pièce"),
+      I("pommes de terre", 1, "pièce"), I("basilic", 1, "botte"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignon et carotte, ajouter pomme de terre en dés, tomates et 50 cl d'eau.",
+      "Cuire 20 minutes, ajouter le basilic, mixer.",
+    ],
+  },
+  {
+    id: "penne-courgettes-ricotta",
+    nom: "Pâtes, courgettes et ricotta",
+    cuisine: "italie",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("pâtes", 400, "g"), I("courgette", 3, "pièces"), I("ricotta", 250, "g"), I("ail", 1, "gousse"),
+      I("parmesan", 40, "g"), I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir les courgettes en dés avec l'ail 10 minutes.",
+      "Cuire les pâtes, les mélanger avec la ricotta, les courgettes et un peu d'eau de cuisson.",
+      "Parsemer de parmesan.",
+    ],
+  },
+  {
+    id: "risotto-potiron",
+    nom: "Risotto au potiron",
+    cuisine: "italie",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 30, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("riz rond", 300, "g"), I("potiron", 600, "g"), I("oignon", 1, "pièce"),
+      I("bouillon de légumes", 1, "L"), I("parmesan", 50, "g"), I("beurre", 30, "g"),
+    ],
+    etapes: [
+      "Faire revenir oignon et potiron en dés dans le beurre, ajouter le riz.",
+      "Ajouter le bouillon chaud louche par louche, 20 minutes.",
+      "Terminer avec le parmesan.",
+    ],
+  },
+  {
+    id: "caponata-aubergines",
+    nom: "Caponata d'aubergines",
+    cuisine: "italie",
+    base: 6, groupes: GRANDS, vegetarien: true, four: false,
+    prep: 20, cuisson: 30, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("aubergine", 3, "pièces"), I("tomates concassées", 1, "boîte"), I("oignon", 1, "pièce"),
+      I("poivron", 1, "pièce"), I("olives noires", 80, "g"), I("huile d'olive", 3, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire dorer les aubergines en dés dans l'huile, les réserver.",
+      "Faire revenir oignon et poivron, ajouter tomates et aubergines, mijoter 20 minutes.",
+      "Ajouter les olives. Se mange chaud ou froid.",
+    ],
+  },
+  {
+    id: "poule-au-riz",
+    nom: "Poule au riz",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("cuisses de poulet", 6, "pièces"), I("riz", 300, "g"), I("carotte", 3, "pièces"),
+      I("poireau", 2, "pièces"), I("oignon", 1, "pièce"),
+    ],
+    etapes: [
+      "Cuire le poulet avec oignon, carottes et poireaux dans 1,5 L d'eau, 30 minutes.",
+      "Retirer le poulet, cuire le riz dans le bouillon 15 minutes.",
+      "Effilocher le poulet et servir avec le riz et les légumes.",
+    ],
+  },
+  {
+    id: "soupe-lentilles-carottes",
+    nom: "Soupe de lentilles vertes et carottes",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 40, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("lentilles vertes", 250, "g"), I("carotte", 3, "pièces"), I("oignon", 1, "pièce"),
+      I("pommes de terre", 1, "pièce"), I("ail", 1, "gousse"),
+    ],
+    etapes: [
+      "Faire revenir oignon, carottes et ail.",
+      "Ajouter lentilles, pomme de terre et 1,5 L d'eau, cuire 35 minutes, mixer en partie.",
+    ],
+  },
+  {
+    id: "salade-pdt-tiede",
+    nom: "Salade tiède de pommes de terre",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 20, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("pommes de terre", 1, "kg"), I("oignon", 1, "pièce"), I("persil", 1, "botte"),
+      I("huile d'olive", 3, "c. à soupe"), I("citron", 1, "pièce"),
+    ],
+    etapes: [
+      "Cuire les pommes de terre à l'eau 20 minutes, les couper en rondelles.",
+      "Mélanger encore tièdes avec oignon haché, persil, huile et citron.",
+    ],
+  },
+  {
+    id: "moussaka-aubergines",
+    nom: "Moussaka d'aubergines et de bœuf",
+    cuisine: "moyen-orient",
+    base: 6, groupes: GRANDS, vegetarien: false, four: true,
+    prep: 30, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("boeuf haché", 500, "g"), I("aubergine", 3, "pièces"), I("tomates concassées", 2, "boîtes"),
+      I("oignon", 1, "pièce"), I("pommes de terre", 3, "pièces"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Rôtir les aubergines et pommes de terre en tranches, 20 minutes à 200 °C.",
+      "Cuire oignon, bœuf, tomates et cannelle 20 minutes.",
+      "Alterner couches de légumes et de viande, cuire 25 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "riz-vermicelles-pois-chiches",
+    nom: "Riz aux vermicelles et pois chiches",
+    cuisine: "moyen-orient",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("riz", 250, "g"), I("vermicelles", 60, "g"), I("pois chiches en conserve", 1, "boîte"),
+      I("oignon", 1, "pièce"), I("cumin", 1, "c. à café"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire dorer les vermicelles cassés dans l'huile, ajouter l'oignon et le cumin.",
+      "Ajouter riz, pois chiches et 50 cl d'eau, cuire 18 minutes à couvert.",
+    ],
+  },
+  {
+    id: "balila-pois-chiches",
+    nom: "Balila (pois chiches chauds au citron et au cumin)",
+    cuisine: "moyen-orient",
+    base: 4, groupes: GRANDS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("pois chiches en conserve", 3, "boîtes"), I("ail", 2, "gousses"), I("citron", 1, "pièce"),
+      I("cumin", 2, "c. à café"), I("huile d'olive", 3, "c. à soupe"), I("persil", 1, "botte"),
+    ],
+    etapes: [
+      "Chauffer les pois chiches avec un peu de leur eau, l'ail écrasé et le cumin, 10 minutes.",
+      "Terminer avec le jus de citron, l'huile et le persil haché.",
+    ],
+  },
+  {
+    id: "shawarma-poulet-riz",
+    nom: "Poulet façon shawarma et riz",
+    cuisine: "moyen-orient",
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 15, cuisson: 20, congelable: true, conservation: { frigo: 3, congel: 3 },
+    note: "Mariner le poulet plusieurs heures, ou la veille, pour plus de goût.",
+    ingredients: [
+      I("blanc de poulet", 700, "g"), I("yaourt nature", 15, "cl"), I("ail", 2, "gousses"),
+      I("paprika", 2, "c. à café"), I("cumin", 1, "c. à café"), I("riz", 300, "g"),
+    ],
+    etapes: [
+      "Mélanger yaourt, ail et épices, y enrober le poulet coupé en lanières.",
+      "Cuire à la poêle chaude 10 à 12 minutes, jusqu'à belle coloration.",
+      "Servir avec le riz cuit.",
+    ],
+  },
 ];
+
+// Les allergènes ne sont plus écrits à la main : ils sont calculés une fois pour toutes ici.
+for (const r of RECETTES) r.allergenes = allergenesDeRecette(r);

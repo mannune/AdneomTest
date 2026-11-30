@@ -11,15 +11,15 @@ for (const f of ["recipes.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
 const membre = (age, allergies = []) => ({ id: age, nom: age, age, allergies });
 
-test("la base contient 68 recettes aux identifiants uniques", () => {
-  assert.strictEqual(L.RECETTES.length, 68);
-  assert.strictEqual(new Set(L.RECETTES.map((r) => r.id)).size, 68);
+test("la base contient 108 recettes aux identifiants uniques", () => {
+  assert.strictEqual(L.RECETTES.length, 108);
+  assert.strictEqual(new Set(L.RECETTES.map((r) => r.id)).size, 108);
 });
 
 test("chaque recette est complète et cohérente", () => {
@@ -38,7 +38,7 @@ test("chaque recette est complète et cohérente", () => {
 });
 
 test("les recettes végétariennes n'ont ni viande ni poisson", () => {
-  const interdits = /poulet|boeuf|bœuf|dinde|saumon|cabillaud|thon|crevette|jambon|merguez|agneau|porc/i;
+  const interdits = /poulet|boeuf|bœuf|dinde|saumon|cabillaud|colin|thon|crevette|jambon|merguez|agneau|porc/i;
   for (const r of L.RECETTES.filter((r) => r.vegetarien)) {
     for (const i of r.ingredients) assert.ok(!interdits.test(i.nom), `${r.id} contient ${i.nom}`);
   }
@@ -312,4 +312,46 @@ test("cocher les indispensables améliore la couverture du frigo", () => {
   const meilleur = (frigo) => Math.max(...L.recettesCompatibles(foyer).map((r) => L.analyserRecette(r, frigo).score));
   assert.strictEqual(meilleur([]), 0);
   assert.ok(meilleur(L.BASIQUES) >= 0.5, "les indispensables couvrent au moins la moitié d'une recette");
+});
+
+test("tout ingrédient de recette figure au catalogue, qui ne contient pas d'allergène inconnu", () => {
+  const noms = new Set(L.RECETTES.flatMap((r) => r.ingredients.map((i) => i.nom)));
+  for (const nom of noms) assert.ok(nom in L.INGREDIENTS, `« ${nom} » absent du catalogue`);
+  for (const [nom, allergenes] of Object.entries(L.INGREDIENTS)) {
+    for (const a of allergenes) assert.ok(a in L.ALLERGENES, `${nom} : allergène inconnu ${a}`);
+  }
+  const inutiles = Object.keys(L.INGREDIENTS).filter((n) => !noms.has(n));
+  assert.strictEqual(inutiles.length, 0, `ingrédients du catalogue jamais utilisés : ${inutiles.join(", ")}`);
+});
+
+test("les allergènes d'une recette sont la réunion de ceux de ses ingrédients (jamais écrits à la main)", () => {
+  for (const r of L.RECETTES) {
+    const attendu = new Set(r.ingredients.flatMap((i) => L.INGREDIENTS[i.nom]));
+    assert.strictEqual(J([...r.allergenes].sort()), J([...attendu].sort()), r.id);
+  }
+  const src = fs.readFileSync(path.join(dossier, "recipes.js"), "utf8");
+  assert.ok(!/allergenes: \[/.test(src), "un allergène est écrit à la main dans une recette");
+});
+
+test("un ingrédient inconnu est traité comme dangereux : la recette est écartée pour toute allergie", () => {
+  const origine = console.error;
+  console.error = () => {};
+  try {
+    const tous = L.allergenesDeRecette({ id: "test", ingredients: [{ nom: "produit mystère", qte: 1, unite: "g" }] });
+    assert.strictEqual(tous.length, Object.keys(L.ALLERGENES).length);
+  } finally {
+    console.error = origine;
+  }
+});
+
+test("les trous de la base sont comblés : bébé, sans gluten, sans lait, sans œuf, végétarien", () => {
+  const compte = (filtre) => L.RECETTES.filter(filtre).length;
+  assert.ok(compte((r) => r.groupes.includes("bebe")) >= 40);
+  assert.ok(compte((r) => !r.allergenes.includes("gluten")) >= 55);
+  assert.ok(compte((r) => !r.allergenes.includes("lactose")) >= 70);
+  assert.ok(compte((r) => !r.allergenes.includes("oeufs")) >= 85);
+  assert.ok(compte((r) => r.vegetarien) >= 50);
+  // Un foyer avec bébé, sans gluten ni lait a de quoi choisir un plan de 4 recettes.
+  const membres = [{ age: "adulte", allergies: ["gluten", "lactose"] }, { age: "bebe", allergies: [] }];
+  assert.ok(L.recettesCompatibles(membres).length >= 8);
 });
