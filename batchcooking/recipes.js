@@ -10,6 +10,7 @@
 // type : "repas" par défaut ; "petit-dej" ou "gouter" pour les autres.
 // vegetarien : true si la recette ne contient ni viande ni poisson.
 // four : true si la recette nécessite un four.
+// plaques : false si la recette se fait sans plaques de cuisson (four seul ou sans cuisson). Absent = true.
 // prep / cuisson : durées en minutes.
 // congelable : peut-on congeler la recette cuite.
 // conservation : { frigo: jours au réfrigérateur, congel: mois au congélateur (0 si non congelable) }.
@@ -120,6 +121,7 @@ const RECETTES = [
   },
   {
     id: "saumon-four-legumes",
+    plaques: false,
     nom: "Saumon au four et légumes rôtis",
     base: 4, allergenes: ["poisson"], groupes: GRANDS, vegetarien: false, four: true,
     prep: 15, cuisson: 37, congelable: false, conservation: { frigo: 2, congel: 0 },
@@ -214,6 +216,7 @@ const RECETTES = [
   },
   {
     id: "gratin-pdt-poireaux",
+    plaques: false,
     cuisine: "france",
     nom: "Gratin de pommes de terre et poireaux",
     base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: true, four: true,
@@ -417,6 +420,7 @@ const RECETTES = [
   },
   {
     id: "papillotes-cabillaud",
+    plaques: false,
     nom: "Papillotes de cabillaud et légumes",
     base: 4, allergenes: ["poisson"], groupes: GRANDS, vegetarien: false, four: true,
     prep: 20, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
@@ -479,6 +483,7 @@ const RECETTES = [
   },
   {
     id: "poulet-citron-pdt",
+    plaques: false,
     nom: "Poulet au citron et pommes de terre",
     base: 6, allergenes: [], groupes: TOUS, vegetarien: false, four: true,
     prep: 15, cuisson: 50, congelable: true, conservation: { frigo: 3, congel: 3 },
@@ -540,6 +545,7 @@ const RECETTES = [
   },
   {
     id: "taboule-boulgour",
+    plaques: false,
     cuisine: "moyen-orient",
     nom: "Taboulé de boulgour",
     base: 6, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: false,
@@ -662,6 +668,7 @@ const RECETTES = [
   },
   {
     id: "energy-balls-dattes",
+    plaques: false,
     type: "gouter",
     nom: "Boules d'énergie dattes et amandes",
     base: 6, allergenes: ["fruits_a_coque"], groupes: GRANDS, vegetarien: true, four: false,
@@ -732,6 +739,7 @@ const RECETTES = [
   },
   {
     id: "brik-oeuf-thon",
+    plaques: false,
     nom: "Briks au four à l'œuf et au thon",
     cuisine: "tunisie",
     base: 4, allergenes: ["gluten", "oeufs", "poisson"], groupes: GRANDS, vegetarien: false, four: true,
@@ -766,6 +774,7 @@ const RECETTES = [
   },
   {
     id: "salade-mechouia",
+    plaques: false,
     nom: "Salade méchouia (poivrons et tomates grillés)",
     cuisine: "tunisie",
     base: 4, allergenes: [], groupes: GRANDS, vegetarien: true, four: true,
@@ -833,6 +842,7 @@ const RECETTES = [
   },
   {
     id: "pizza-maison",
+    plaques: false,
     nom: "Pizza maison aux légumes",
     cuisine: "italie",
     base: 4, allergenes: ["gluten", "lactose"], groupes: GRANDS, vegetarien: true, four: true,
@@ -850,6 +860,7 @@ const RECETTES = [
   },
   {
     id: "parmigiana-aubergines",
+    plaques: false,
     nom: "Parmigiana d'aubergines",
     cuisine: "italie",
     base: 6, allergenes: ["lactose"], groupes: GRANDS, vegetarien: true, four: true,
@@ -934,6 +945,7 @@ const RECETTES = [
   },
   {
     id: "gratin-dauphinois",
+    plaques: false,
     nom: "Gratin dauphinois",
     cuisine: "france",
     base: 6, allergenes: ["lactose"], groupes: TOUS, vegetarien: true, four: true,
@@ -999,6 +1011,7 @@ const RECETTES = [
   },
   {
     id: "clafoutis-pommes",
+    plaques: false,
     nom: "Clafoutis aux pommes",
     cuisine: "france",
     type: "gouter",
@@ -1033,6 +1046,7 @@ const RECETTES = [
   // ---------- Spécialités du Moyen-Orient ----------
   {
     id: "houmous-crudites",
+    plaques: false,
     nom: "Houmous maison et crudités",
     cuisine: "moyen-orient",
     base: 6, allergenes: ["sesame"], groupes: GRANDS, vegetarien: true, four: false,
@@ -1049,6 +1063,7 @@ const RECETTES = [
   },
   {
     id: "falafels-four",
+    plaques: false,
     nom: "Falafels au four",
     cuisine: "moyen-orient",
     base: 4, allergenes: ["gluten"], groupes: GRANDS, vegetarien: true, four: true,

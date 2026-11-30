@@ -11,7 +11,7 @@ for (const f of ["recipes.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, recettesCompatibles, groupeAge, membresDepuisFoyer, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
@@ -184,4 +184,84 @@ test("le filtre de temps va jusqu'à 3 heures et couvre toutes les recettes", ()
   assert.ok(plusLongue <= 180, `une recette dure ${plusLongue} min`);
   const tout = L.recettesCompatibles(foyer, { type: "tout", tempsMax: 0 }).length;
   assert.strictEqual(L.recettesCompatibles(foyer, { type: "tout", tempsMax: 180 }).length, tout);
+});
+
+const par = (id) => L.RECETTES.find((r) => r.id === id);
+
+test("les recettes sans plaques sont cohérentes (four seul ou sans cuisson)", () => {
+  for (const r of L.RECETTES.filter((r) => r.plaques === false)) {
+    assert.ok(r.four || r.cuisson === 0, `${r.id} : sans plaques mais ni four ni crue`);
+  }
+  assert.ok(L.RECETTES.filter((r) => r.plaques === false).length >= 10);
+});
+
+test("sans four, aucune recette au four ; sans plaques, aucune recette qui en demande", () => {
+  const foyer = [membre("adulte")];
+  const sansFour = L.recettesCompatibles(foyer, { type: "tout", appareils: ["plaques"] });
+  assert.ok(sansFour.length > 30 && sansFour.every((r) => !r.four));
+  const fourSeul = L.recettesCompatibles(foyer, { type: "tout", appareils: ["four"] });
+  assert.ok(fourSeul.length >= 8 && fourSeul.every((r) => r.plaques === false));
+  const rien = L.recettesCompatibles(foyer, { type: "tout", appareils: [] });
+  assert.ok(rien.every((r) => !r.four && r.plaques === false));
+  // Une cocotte-minute ou une mijoteuse remplace les plaques.
+  assert.ok(L.recettePossible(par("chili-sin-carne"), ["cocotte_minute"]));
+  assert.ok(!L.recettePossible(par("chili-sin-carne"), ["four", "micro_ondes"]));
+  assert.ok(!L.recettePossible(par("pizza-maison"), ["plaques"]));
+});
+
+test("l'appareil choisi pour cuire et la durée suivent les règles", () => {
+  const chili = par("chili-sin-carne");        // cuisson 30
+  const bourguignon = par("boeuf-bourguignon"); // cuisson 120
+  assert.strictEqual(L.ressourceCuisson(chili, ["plaques"]), "plaques");
+  assert.strictEqual(L.ressourceCuisson(chili, ["plaques", "cocotte_minute"]), "cocotte");
+  assert.strictEqual(L.ressourceCuisson(bourguignon, ["plaques", "mijoteuse", "cocotte_minute"]), "mijoteuse");
+  assert.strictEqual(L.ressourceCuisson(par("pizza-maison"), ["four", "mijoteuse"]), "four");
+  assert.strictEqual(L.ressourceCuisson(par("taboule-boulgour"), ["plaques"]), "aucun");
+  assert.ok(L.dureeCuisson(bourguignon, "cocotte") < bourguignon.cuisson / 2);
+  assert.strictEqual(L.dureeCuisson(bourguignon, "mijoteuse"), 360);
+});
+
+test("le déroulé fait cuire en parallèle et lance le plus long en premier", () => {
+  const recettes = [par("chili-sin-carne"), par("lasagnes-boeuf"), par("soupe-poireaux-pdt")];
+  const seul = L.planifierSession(recettes, ["plaques"]);
+  const avecFour = L.planifierSession(recettes, ["plaques", "four"]);
+  const sommeSequentielle = recettes.reduce((s, r) => s + r.prep + r.cuisson, 0);
+  assert.ok(avecFour.dureeTotale < sommeSequentielle, "les cuissons doivent se chevaucher");
+  assert.ok(seul.lignes.length >= recettes.length * 2);
+  // Le four est préchauffé quand une recette l'utilise (lasagnes), jamais sinon.
+  assert.ok(avecFour.lignes.some((l) => /Préchauffer le four/.test(l.texte)));
+  assert.ok(!seul.lignes.some((l) => /Préchauffer/.test(l.texte)) || seul.lignes.some((l) => /au four/.test(l.texte)));
+  // Les lignes sont triées par minute et la présence ne dépasse pas la durée.
+  const minutes = avecFour.lignes.map((l) => l.minute);
+  assert.strictEqual(JSON.stringify(minutes), JSON.stringify([...minutes].sort((a, b) => a - b)));
+  assert.ok(avecFour.presence <= avecFour.dureeTotale);
+  assert.strictEqual(avecFour.lignes[avecFour.lignes.length - 1].minute, avecFour.dureeTotale);
+});
+
+test("la cocotte-minute raccourcit la session, la mijoteuse cuit sans surveillance", () => {
+  const recettes = [par("boeuf-bourguignon"), par("riz-poulet-legumes")];
+  const normal = L.planifierSession(recettes, ["plaques"]);
+  const cocotte = L.planifierSession(recettes, ["plaques", "cocotte_minute"]);
+  assert.ok(cocotte.dureeTotale < normal.dureeTotale);
+  const mijoteuse = L.planifierSession(recettes, ["plaques", "mijoteuse"]);
+  assert.ok(mijoteuse.lignes.some((l) => /mijoteuse/.test(l.texte)));
+  assert.ok(mijoteuse.presence < mijoteuse.dureeTotale);
+});
+
+test("une session sans aucune cuisson est possible", () => {
+  const s = L.planifierSession([par("taboule-boulgour"), par("houmous-crudites")], []);
+  assert.strictEqual(s.dureeTotale, par("taboule-boulgour").prep + par("houmous-crudites").prep);
+});
+
+test("les conseils d'appareils sont pertinents", () => {
+  assert.ok(L.conseilsAppareils(par("boeuf-bourguignon"), ["plaques", "mijoteuse", "congelateur"]).some((c) => /Mijoteuse/.test(c)));
+  assert.ok(L.conseilsAppareils(par("chili-sin-carne"), ["plaques", "cocotte_minute", "congelateur"]).some((c) => /tiers/.test(c)));
+  assert.ok(L.conseilsAppareils(par("soupe-poireaux-pdt"), ["plaques", "mixeur", "congelateur"]).some((c) => /Mixeur/.test(c)));
+  assert.ok(L.conseilsAppareils(par("chili-sin-carne"), ["plaques"]).some((c) => /Sans congélateur/.test(c)));
+  assert.ok(!L.conseilsAppareils(par("chili-sin-carne"), ["plaques", "congelateur"]).some((c) => /Sans congélateur/.test(c)));
+});
+
+test("les appareils du générateur IA et de l'app classique sont les mêmes", () => {
+  const { USTENSILES } = require("../server.js");
+  assert.strictEqual(JSON.stringify(Object.keys(L.APPAREILS)), JSON.stringify(Object.keys(USTENSILES)));
 });

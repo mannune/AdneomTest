@@ -8,10 +8,30 @@ const AGE_ENFANT_PAR_DEFAUT = 6;
 const MAX_ADULTES = 6;
 const MAX_ENFANTS = 8;
 
+// Appareils que la maman peut cocher (mêmes clés que le générateur IA).
+const APPAREILS = {
+  plaques: "Plaques de cuisson",
+  four: "Four",
+  micro_ondes: "Micro-ondes",
+  cocotte_minute: "Cocotte-minute",
+  mijoteuse: "Mijoteuse (cuisson lente)",
+  robot_cuiseur: "Robot cuiseur (Thermomix, Companion…)",
+  airfryer: "Friteuse à air (airfryer)",
+  cuiseur_vapeur: "Cuiseur vapeur",
+  cuiseur_riz: "Cuiseur à riz",
+  mixeur: "Mixeur plongeant ou blender",
+  robot_menager: "Robot ménager (hachoir, râpe)",
+  congelateur: "Congélateur",
+};
+const APPAREILS_PAR_DEFAUT = ["plaques", "four"];
+// Appareils qui permettent de cuire une recette normalement faite sur les plaques.
+const REMPLACANTS_PLAQUES = ["plaques", "cocotte_minute", "mijoteuse", "robot_cuiseur"];
+
 const etat = {
   foyer: { adultes: 2, enfants: [], allergies: [] }, // enfants : liste d'âges en années
   membres: [], // dérivé du foyer : { id, age (groupe), ageAns, allergies: [] }
   frigo: [],   // noms d'ingrédients disponibles
+  appareils: [...APPAREILS_PAR_DEFAUT],
 };
 
 // ---------- Utilitaires ----------
@@ -58,7 +78,7 @@ function estDisponible(nomIngredient, frigo) {
 
 function sauvegarder() {
   try {
-    localStorage.setItem(CLE_STOCKAGE, JSON.stringify({ foyer: etat.foyer, frigo: etat.frigo }));
+    localStorage.setItem(CLE_STOCKAGE, JSON.stringify({ foyer: etat.foyer, frigo: etat.frigo, appareils: etat.appareils }));
   } catch (e) {
     // Stockage indisponible (navigation privée, etc.) : l'app reste utilisable.
   }
@@ -75,6 +95,7 @@ function charger() {
       etat.foyer = foyerDepuisAnciensMembres(donnees.membres); // ancien format (un membre par fiche)
     }
     if (Array.isArray(donnees.frigo)) etat.frigo = donnees.frigo;
+    if (Array.isArray(donnees.appareils)) etat.appareils = donnees.appareils.filter((k) => k in APPAREILS);
   } catch (e) {
     // Données corrompues : on repart de zéro.
   }
@@ -141,6 +162,16 @@ function foyerDepuisAnciensMembres(membres) {
     }
   }
   return foyerValide(foyer);
+}
+
+function construireCasesAppareils() {
+  document.getElementById("appareils").innerHTML = Object.entries(APPAREILS)
+    .map(([cle, libelle]) => `
+      <label>
+        <input type="checkbox" name="appareil" value="${cle}" ${etat.appareils.includes(cle) ? "checked" : ""}>
+        ${echapper(libelle)}
+      </label>`)
+    .join("");
 }
 
 function majFoyer() {
@@ -264,13 +295,105 @@ function recettesCompatibles(membres = etat.membres, filtres = {}) {
     if (filtres.cuisine && filtres.cuisine !== "toutes" && (r.cuisine || "monde") !== filtres.cuisine) return false;
     if (filtres.vegetarien && !r.vegetarien) return false;
     if (filtres.sansFour && r.four) return false;
+    if (filtres.appareils && !recettePossible(r, filtres.appareils)) return false;
     if (filtres.tempsMax && r.prep + r.cuisson > filtres.tempsMax) return false;
     return true;
   });
 }
 
+// Une recette est possible si l'on a le four quand il le faut, et de quoi cuire quand il faut des plaques.
+function recettePossible(r, appareils) {
+  if (r.four && !appareils.includes("four")) return false;
+  if (r.plaques !== false && !REMPLACANTS_PLAQUES.some((k) => appareils.includes(k))) return false;
+  return true;
+}
+
+// Appareil qui cuit la recette : "four", "mijoteuse", "cocotte", "plaques" ou "aucun" (sans cuisson).
+function ressourceCuisson(r, appareils) {
+  if (!r.cuisson) return "aucun";
+  if (r.four) return "four";
+  if (appareils.includes("mijoteuse") && r.cuisson >= 40) return "mijoteuse";
+  if (appareils.includes("cocotte_minute") && r.cuisson >= 30) return "cocotte";
+  return "plaques";
+}
+
+function dureeCuisson(r, ressource) {
+  if (ressource === "cocotte") return Math.max(10, Math.ceil(r.cuisson / 3 / 5) * 5); // environ un tiers du temps
+  if (ressource === "mijoteuse") return r.cuisson * 3; // cuisson lente : environ trois fois plus longue, sans surveillance
+  return r.cuisson;
+}
+
+const LIBELLE_RESSOURCE = {
+  four: "au four",
+  mijoteuse: "dans la mijoteuse (cuit toute seule)",
+  cocotte: "à la cocotte-minute",
+  plaques: "sur les plaques",
+};
+const CAPACITE_RESSOURCE = { four: 1, mijoteuse: 1, cocotte: 1, plaques: 2 };
+
+// Déroulé de la session : on prépare une recette à la fois, et les cuissons tournent en parallèle
+// sur les appareils disponibles. Les cuissons les plus longues sont lancées en premier.
+function planifierSession(recettes, appareils) {
+  const ordre = recettes
+    .map((r) => {
+      const ressource = ressourceCuisson(r, appareils);
+      return { r, ressource, cuisson: ressource === "aucun" ? 0 : dureeCuisson(r, ressource) };
+    })
+    .sort((x, y) => y.cuisson - x.cuisson || y.r.prep - x.r.prep);
+
+  const libres = {}; // ressource -> instants où chaque emplacement est libre
+  for (const [k, n] of Object.entries(CAPACITE_RESSOURCE)) libres[k] = new Array(n).fill(0);
+
+  const lignes = [];
+  let curseur = 0;
+  let fin = 0;
+  let presence = 0;
+  let premierFour = null;
+
+  for (const { r, ressource, cuisson } of ordre) {
+    const debutPrep = curseur;
+    curseur += r.prep;
+    presence += r.prep;
+    lignes.push({ minute: debutPrep, texte: `Préparer « ${r.nom} » (${r.prep} min)` });
+    if (ressource === "aucun") {
+      fin = Math.max(fin, curseur);
+      continue;
+    }
+    const emplacements = libres[ressource];
+    const i = emplacements.indexOf(Math.min(...emplacements));
+    const debutCuisson = Math.max(curseur, emplacements[i]);
+    emplacements[i] = debutCuisson + cuisson;
+    fin = Math.max(fin, emplacements[i]);
+    if (ressource === "four" && premierFour === null) premierFour = debutCuisson;
+    lignes.push({ minute: debutCuisson, texte: `Lancer la cuisson de « ${r.nom} » ${LIBELLE_RESSOURCE[ressource]} (${cuisson} min)` });
+  }
+
+  if (premierFour !== null) {
+    lignes.push({ minute: Math.max(0, premierFour - 10), texte: "Préchauffer le four" });
+  }
+  lignes.push({ minute: fin, texte: "Tout est cuit : laisser refroidir, puis portionner et ranger" });
+  lignes.sort((x, y) => x.minute - y.minute);
+  return { lignes, dureeTotale: fin, presence };
+}
+
+// Conseils propres aux appareils du foyer, pour une recette.
+function conseilsAppareils(r, appareils) {
+  const conseils = [];
+  const ressource = ressourceCuisson(r, appareils);
+  if (ressource === "mijoteuse") conseils.push("Mijoteuse : lancez-la en premier, elle cuit seule pendant que vous préparez le reste.");
+  if (ressource === "cocotte") conseils.push("Cocotte-minute : comptez environ un tiers du temps de cuisson indiqué.");
+  if (r.etapes.some((e) => /mixer/i.test(e)) && (appareils.includes("mixeur") || appareils.includes("robot_cuiseur"))) {
+    conseils.push("Mixeur ou robot : mixez directement dans la casserole ou le bol.");
+  }
+  if (!appareils.includes("congelateur") && r.congelable) {
+    conseils.push(`Sans congélateur : consommez dans les ${r.conservation.frigo} jours au frigo.`);
+  }
+  return conseils;
+}
+
 function lireFiltres() {
   return {
+    appareils: etat.appareils,
     type: document.getElementById("filtre-type").value,
     cuisine: document.getElementById("filtre-cuisine").value,
     vegetarien: document.getElementById("filtre-vegetarien").checked,
@@ -345,6 +468,7 @@ function genererPlan() {
       ? `Conservation : ${r.conservation.frigo} jours au frigo, ${r.conservation.congel} mois au congélateur (portionner et congeler dès refroidissement).`
       : `Conservation : ${r.conservation.frigo} jour(s) au frigo. Ne pas congeler.`);
     if (r.note) notes.push(r.note);
+    notes.push(...conseilsAppareils(r, etat.appareils));
     if (etat.membres.some((m) => m.age === "bebe")) {
       notes.push("Bébé dans le foyer : prélever sa portion avant l'assaisonnement et la mixer si besoin.");
     }
@@ -367,11 +491,21 @@ function genererPlan() {
 
   const exclues = RECETTES.length - compatibles.length;
 
+  const session = planifierSession(choisies.map((x) => x.recette), etat.appareils);
+  const deroule = session.lignes
+    .map((l) => `<li><span class="minute">${l.minute} min</span> ${echapper(l.texte)}</li>`)
+    .join("");
+
   zone.innerHTML = `
     <div class="recette">
       <h2>Recettes de la semaine</h2>
-      <p class="discret">Foyer : ${etat.membres.length} personne(s), équivalent ${formaterQuantite(facteurFoyer)} adulte(s). ${exclues > 0 ? exclues + " recette(s) écartée(s) à cause des intolérances ou des âges." : ""}</p>
+      <p class="discret">Foyer : ${etat.membres.length} personne(s), équivalent ${formaterQuantite(facteurFoyer)} adulte(s). ${exclues > 0 ? exclues + " recette(s) écartée(s) (intolérances, âges, appareils ou filtres)." : ""}</p>
       ${html}
+    </div>
+    <div class="recette">
+      <h2>Déroulé de la session</h2>
+      <p class="discret">Environ ${session.dureeTotale} min au total, dont ${session.presence} min de préparation à votre poste.</p>
+      <ul class="liste deroule">${deroule}</ul>
     </div>
     <div class="recette">
       <h2>Liste de courses</h2>
@@ -393,6 +527,7 @@ function init() {
   etat.foyer = foyerValide(etat.foyer);
   etat.membres = membresDepuisFoyer(etat.foyer);
   construireCasesAllergies();
+  construireCasesAppareils();
   afficherFoyer();
   afficherFrigo();
 
@@ -409,6 +544,10 @@ function init() {
       etat.foyer.enfants[Number(i)] = Number(e.target.value);
       majFoyer();
     }
+  });
+  document.getElementById("appareils").addEventListener("change", () => {
+    etat.appareils = [...document.querySelectorAll('input[name="appareil"]:checked')].map((c) => c.value);
+    sauvegarder();
   });
   document.getElementById("foyer-allergies").addEventListener("change", () => {
     etat.foyer.allergies = [...document.querySelectorAll('input[name="allergie"]:checked')].map((c) => c.value);
