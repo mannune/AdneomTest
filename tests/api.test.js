@@ -43,7 +43,7 @@ test("les champs invalides sont refusés avant tout appel", async () => {
       { ...entreeValide, personnes: "4" },
       { ...entreeValide, cuisine: "martienne" },
       { ...entreeValide, temps: 5 },
-      { ...entreeValide, regime: "x".repeat(301) },
+      { ...entreeValide, regime: "x".repeat(501) },
       { ...entreeValide, frigo: "x".repeat(601) },
       { personnes: 2 },
     ]) {

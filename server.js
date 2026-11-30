@@ -25,7 +25,7 @@ const CUISINES = {
 
 const EntreeSchema = z.object({
   personnes: z.number().int().min(1).max(12),
-  regime: z.string().trim().max(300),
+  regime: z.string().trim().max(500),
   cuisine: z.enum(Object.keys(CUISINES)),
   temps: z.number().int().min(30).max(300),
   frigo: z.string().trim().max(600),

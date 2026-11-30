@@ -4,7 +4,7 @@
 
 const CLE_FORMULAIRE = "batchcooking-ia-formulaire-v1";
 const CLE_RESULTAT = "batchcooking-ia-resultat-v1";
-const CHAMPS = ["personnes", "regime", "cuisine", "temps", "frigo"];
+const CHAMPS = ["personnes", "cuisine", "temps", "frigo"];
 
 let resultat = null;
 let onglet = "recettes";
@@ -153,11 +153,38 @@ async function copier() {
 
 // ---------- Formulaire ----------
 
+function casesRegime() {
+  return [...document.querySelectorAll('input[name="regime"]')];
+}
+
+// Texte envoyé à l'IA : allergies, régimes et précision libre.
+function composerRegime() {
+  const cochees = casesRegime().filter((c) => c.checked);
+  const allergies = cochees.filter((c) => !c.dataset.regime).map((c) => c.value);
+  const regimes = cochees.filter((c) => c.dataset.regime).map((c) => c.value);
+  const autre = document.getElementById("regime-autre").value.trim();
+  const parties = [];
+  if (allergies.length) parties.push("Allergies ou intolérances : " + allergies.join(", "));
+  if (regimes.length) parties.push("Régime : " + regimes.join(", "));
+  if (autre) parties.push("Autre : " + autre);
+  return parties.join(". ");
+}
+
+function majResumeRegime() {
+  const choix = casesRegime().filter((c) => c.checked).map((c) => c.parentElement.textContent.trim());
+  const autre = document.getElementById("regime-autre").value.trim();
+  const tous = autre ? [...choix, autre] : choix;
+  const resume = document.getElementById("regime-resume");
+  if (tous.length === 0) resume.textContent = "Aucune restriction";
+  else if (tous.length <= 2) resume.textContent = tous.join(", ");
+  else resume.textContent = `${tous.slice(0, 2).join(", ")} +${tous.length - 2}`;
+}
+
 function lireFormulaire() {
   const f = document.getElementById("formulaire");
   return {
     personnes: Number(f.personnes.value),
-    regime: f.regime.value.trim(),
+    regime: composerRegime(),
     cuisine: f.cuisine.value,
     temps: Number(f.temps.value),
     frigo: f.frigo.value.trim(),
@@ -171,6 +198,10 @@ function restaurerFormulaire() {
   for (const nom of CHAMPS) {
     if (valeurs[nom] !== undefined && valeurs[nom] !== null) f[nom].value = String(valeurs[nom]);
   }
+  const choix = Array.isArray(valeurs.regimeChoix) ? valeurs.regimeChoix : [];
+  for (const c of casesRegime()) c.checked = choix.includes(c.value);
+  if (typeof valeurs.regimeAutre === "string") document.getElementById("regime-autre").value = valeurs.regimeAutre;
+  majResumeRegime();
 }
 
 function montrerErreur(message) {
@@ -187,7 +218,11 @@ async function generer(evenement) {
   if (!Number.isInteger(donnees.personnes) || donnees.personnes < 1 || donnees.personnes > 12) {
     return montrerErreur("Indiquez un nombre de personnes entre 1 et 12.");
   }
-  ecrire(CLE_FORMULAIRE, donnees);
+  ecrire(CLE_FORMULAIRE, {
+    ...donnees,
+    regimeChoix: casesRegime().filter((c) => c.checked).map((c) => c.value),
+    regimeAutre: document.getElementById("regime-autre").value.trim(),
+  });
 
   const bouton = document.getElementById("btn-generer");
   bouton.disabled = true;
@@ -233,6 +268,13 @@ function init() {
   afficherResultat();
 
   document.getElementById("formulaire").addEventListener("submit", generer);
+  for (const c of casesRegime()) c.addEventListener("change", majResumeRegime);
+  document.getElementById("regime-autre").addEventListener("input", majResumeRegime);
+  // Ferme la liste déroulante quand on clique ailleurs.
+  document.addEventListener("click", (e) => {
+    const menu = document.getElementById("regime");
+    if (menu.open && !menu.contains(e.target)) menu.open = false;
+  });
   document.getElementById("btn-copier").addEventListener("click", copier);
   document.getElementById("btn-effacer").addEventListener("click", () => {
     resultat = null;

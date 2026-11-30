@@ -30,6 +30,19 @@
     input, select, textarea { width: 100%; padding: 12px; border: 1px solid var(--bord); border-radius: 8px;
       background: var(--fond); color: var(--texte); font: inherit; }
     textarea { min-height: 72px; resize: vertical; }
+    .etiquette { display: block; font-size: 0.9rem; margin: 12px 0 4px; color: var(--gris); }
+    details.menu { border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); }
+    details.menu summary { padding: 12px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 8px; }
+    details.menu summary::-webkit-details-marker { display: none; }
+    details.menu summary::after { content: "▾"; color: var(--gris); }
+    details.menu[open] summary::after { content: "▴"; }
+    details.menu .options { border-top: 1px solid var(--bord); padding: 8px 12px 12px; max-height: 50vh; overflow-y: auto; }
+    details.menu .options label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; color: var(--texte); }
+    details.menu .options input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+    details.menu .options label.autre { display: block; color: var(--gris); font-size: 0.9rem; padding-top: 12px; }
+    details.menu .options label.autre input { margin-top: 4px; }
+    .groupe { margin: 8px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; color: var(--gris); }
+
     button { font: inherit; cursor: pointer; }
     button.principal { width: 100%; margin-top: 16px; padding: 14px; border: none; border-radius: 10px;
       background: var(--accent); color: #fff; font-size: 1rem; }
@@ -65,8 +78,31 @@
         <label for="personnes">1. Nombre de personnes</label>
         <input id="personnes" name="personnes" type="number" inputmode="numeric" min="1" max="12" value="4" required>
 
-        <label for="regime">2. Allergies, intolérances, régime</label>
-        <textarea id="regime" name="regime" maxlength="300" placeholder="Ex : sans arachides, enfant allergique à l'œuf, végétarien"></textarea>
+        <span class="etiquette" id="regime-etiquette">2. Allergies, intolérances, régime</span>
+        <details class="menu" id="regime">
+          <summary id="regime-resume" aria-labelledby="regime-etiquette regime-resume">Aucune restriction</summary>
+          <div class="options">
+            <p class="groupe">Allergies et intolérances</p>
+            <label><input type="checkbox" name="regime" value="gluten"> Gluten</label>
+            <label><input type="checkbox" name="regime" value="lait et produits laitiers"> Lait et produits laitiers</label>
+            <label><input type="checkbox" name="regime" value="œufs"> Œufs</label>
+            <label><input type="checkbox" name="regime" value="arachides"> Arachides</label>
+            <label><input type="checkbox" name="regime" value="fruits à coque"> Fruits à coque</label>
+            <label><input type="checkbox" name="regime" value="soja"> Soja</label>
+            <label><input type="checkbox" name="regime" value="poisson"> Poisson</label>
+            <label><input type="checkbox" name="regime" value="crustacés et mollusques"> Crustacés et mollusques</label>
+            <label><input type="checkbox" name="regime" value="sésame"> Sésame</label>
+            <label><input type="checkbox" name="regime" value="céleri"> Céleri</label>
+            <p class="groupe">Régimes</p>
+            <label><input type="checkbox" name="regime" value="végétarien (ni viande ni poisson)" data-regime="1"> Végétarien</label>
+            <label><input type="checkbox" name="regime" value="végétalien (aucun produit animal)" data-regime="1"> Végétalien</label>
+            <label><input type="checkbox" name="regime" value="sans porc" data-regime="1"> Sans porc</label>
+            <label><input type="checkbox" name="regime" value="sans alcool" data-regime="1"> Sans alcool</label>
+            <label class="autre">Autre précision (facultatif)
+              <input id="regime-autre" type="text" maxlength="80" placeholder="Ex : pas de piment">
+            </label>
+          </div>
+        </details>
 
         <label for="cuisine">3. Cuisine souhaitée</label>
         <select id="cuisine" name="cuisine">
