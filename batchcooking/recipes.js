@@ -1857,6 +1857,621 @@ const RECETTES = [
       "Servir avec le riz cuit.",
     ],
   },
+
+  // ---------- Troisième lot : petits-déjeuners, goûters, cuisines, poissons, plats rapides ----------
+  {
+    id: "pancakes-banane-oeufs",
+    nom: "Pancakes banane et œufs (sans farine)",
+    type: "petit-dej",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: true, conservation: { frigo: 2, congel: 2 },
+    note: "Se réchauffent au grille-pain ou à la poêle.",
+    ingredients: [
+      I("banane", 3, "pièces"), I("oeufs", 4, "pièces"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Écraser les bananes, ajouter les œufs et la cannelle, bien mélanger.",
+      "Cuire de petites louches de pâte à la poêle, 2 minutes de chaque côté.",
+    ],
+  },
+  {
+    id: "porridge-coco-banane",
+    nom: "Porridge d'avoine au lait de coco et à la banane",
+    type: "petit-dej",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 5, cuisson: 10, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("flocons d'avoine", 200, "g"), I("lait de coco", 40, "cl"), I("banane", 2, "pièces"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Chauffer les flocons avec le lait de coco et 40 cl d'eau, 5 minutes en remuant.",
+      "Ajouter les bananes en rondelles et la cannelle.",
+    ],
+  },
+  {
+    id: "pain-perdu",
+    nom: "Pain perdu",
+    cuisine: "france", type: "petit-dej",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: true, conservation: { frigo: 2, congel: 2 },
+    ingredients: [
+      I("pain", 8, "tranches"), I("oeufs", 3, "pièces"), I("lait", 30, "cl"), I("sucre", 30, "g"),
+      I("cannelle", 1, "c. à café"), I("beurre", 20, "g"),
+    ],
+    etapes: [
+      "Battre œufs, lait, sucre et cannelle.",
+      "Tremper les tranches de pain rassis, les dorer au beurre 3 minutes de chaque côté.",
+    ],
+  },
+  {
+    id: "granola-maison",
+    nom: "Granola maison",
+    type: "petit-dej",
+    base: 8, groupes: GRANDS, vegetarien: true, four: true, plaques: false,
+    prep: 10, cuisson: 25, congelable: false, conservation: { frigo: 14, congel: 0 },
+    note: "Se conserve dans une boîte hermétique. Contient des fruits à coque.",
+    ingredients: [
+      I("flocons d'avoine", 300, "g"), I("amandes en poudre", 50, "g"), I("noix de coco râpée", 40, "g"),
+      I("huile d'olive", 3, "c. à soupe"), I("sucre", 40, "g"),
+    ],
+    etapes: [
+      "Mélanger tous les ingrédients avec 4 c. à soupe d'eau.",
+      "Étaler sur une plaque, cuire 25 minutes à 160 °C en remuant à mi-cuisson.",
+    ],
+  },
+  {
+    id: "bol-yaourt-fruits",
+    nom: "Bol de yaourt, fruits et flocons d'avoine",
+    type: "petit-dej",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 0, congelable: false, conservation: { frigo: 1, congel: 0 },
+    ingredients: [
+      I("yaourt nature", 500, "g"), I("pomme", 2, "pièces"), I("banane", 2, "pièces"),
+      I("flocons d'avoine", 80, "g"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Couper les fruits en dés.",
+      "Répartir yaourt, fruits et flocons dans des bols, saupoudrer de cannelle.",
+    ],
+  },
+  {
+    id: "muffins-sales-courgette",
+    nom: "Muffins salés à la courgette",
+    type: "petit-dej",
+    base: 6, groupes: GRANDS, vegetarien: true, four: true, plaques: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("farine", 200, "g"), I("oeufs", 3, "pièces"), I("courgette", 2, "pièces"), I("fromage râpé", 100, "g"),
+      I("yaourt nature", 125, "g"), I("levure chimique", 1, "pièce"),
+    ],
+    etapes: [
+      "Râper les courgettes et les presser.",
+      "Mélanger œufs, yaourt, farine, levure, fromage et courgettes.",
+      "Verser dans des moules à muffins, cuire 25 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "crumble-pommes",
+    nom: "Crumble aux pommes",
+    cuisine: "france", type: "gouter",
+    base: 6, groupes: TOUS, vegetarien: true, four: true, plaques: false,
+    prep: 15, cuisson: 35, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("pomme", 6, "pièces"), I("farine", 100, "g"), I("beurre", 60, "g"), I("sucre", 60, "g"),
+    ],
+    etapes: [
+      "Couper les pommes en dés et les disposer dans un plat.",
+      "Du bout des doigts, mélanger farine, beurre et sucre en sable, en couvrir les pommes.",
+      "Cuire 35 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "muffins-pomme-cannelle",
+    nom: "Muffins pomme-cannelle",
+    type: "gouter",
+    base: 8, groupes: TOUS, vegetarien: true, four: true, plaques: false,
+    prep: 15, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("farine", 200, "g"), I("oeufs", 2, "pièces"), I("yaourt nature", 125, "g"), I("sucre", 80, "g"),
+      I("pomme", 2, "pièces"), I("levure chimique", 1, "pièce"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Mélanger œufs, yaourt et sucre, puis farine, levure et cannelle.",
+      "Incorporer les pommes en petits dés, répartir dans des moules, cuire 25 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "cookies-avoine-banane",
+    nom: "Cookies avoine-banane (sans œuf, sans lait)",
+    type: "gouter",
+    base: 8, groupes: TOUS, vegetarien: true, four: true, plaques: false,
+    prep: 10, cuisson: 15, congelable: true, conservation: { frigo: 5, congel: 3 },
+    ingredients: [
+      I("banane", 3, "pièces"), I("flocons d'avoine", 200, "g"), I("noix de coco râpée", 30, "g"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Écraser les bananes, mélanger avec flocons, noix de coco et cannelle.",
+      "Former des galettes sur une plaque, cuire 15 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "gateau-carottes",
+    nom: "Gâteau moelleux aux carottes",
+    cuisine: "france", type: "gouter",
+    base: 8, groupes: TOUS, vegetarien: true, four: true, plaques: false,
+    prep: 15, cuisson: 40, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("carotte", 4, "pièces"), I("farine", 200, "g"), I("oeufs", 3, "pièces"), I("sucre", 100, "g"),
+      I("huile d'olive", 8, "c. à soupe"), I("levure chimique", 1, "pièce"), I("cannelle", 1, "c. à café"),
+    ],
+    etapes: [
+      "Râper finement les carottes.",
+      "Battre œufs, sucre et huile, ajouter farine, levure, cannelle et carottes.",
+      "Cuire 40 minutes à 170 °C.",
+    ],
+  },
+  {
+    id: "kefteji",
+    nom: "Kefteji (poivrons, courgettes et œufs)",
+    cuisine: "tunisie",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 30, congelable: false, conservation: { frigo: 2, congel: 0 },
+    note: "Sans piment pour les petits : la harissa se met à table, pour les adultes.",
+    ingredients: [
+      I("poivron", 3, "pièces"), I("courgette", 2, "pièces"), I("tomate", 3, "pièces"), I("ail", 2, "gousses"),
+      I("oeufs", 4, "pièces"), I("cumin", 1, "c. à café"), I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir poivrons et courgettes en dés avec l'ail et le cumin, 15 minutes.",
+      "Ajouter les tomates en dés, cuire 10 minutes.",
+      "Casser les œufs dessus, mélanger doucement 5 minutes.",
+    ],
+  },
+  {
+    id: "marqa-pommes-de-terre",
+    nom: "Marqa de pommes de terre et pois chiches",
+    cuisine: "tunisie",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 35, congelable: true, conservation: { frigo: 4, congel: 3 },
+    note: "Harissa à ajouter à table seulement, pour les adultes.",
+    ingredients: [
+      I("pommes de terre", 800, "g"), I("pois chiches en conserve", 1, "boîte"), I("tomates concassées", 1, "boîte"),
+      I("carotte", 2, "pièces"), I("oignon", 1, "pièce"), I("ail", 2, "gousses"), I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Faire revenir l'oignon, l'ail et le cumin.",
+      "Ajouter tomates, carottes et pommes de terre en dés, couvrir d'eau à moitié, cuire 30 minutes.",
+      "Ajouter les pois chiches 5 minutes avant la fin.",
+    ],
+  },
+  {
+    id: "chorba-legumes",
+    nom: "Chorba de légumes aux petites pâtes",
+    cuisine: "tunisie",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 20, cuisson: 35, congelable: true, conservation: { frigo: 3, congel: 2 },
+    note: "Pour congeler, ne pas ajouter les pâtes : les cuire au moment de réchauffer.",
+    ingredients: [
+      I("carotte", 3, "pièces"), I("courgette", 2, "pièces"), I("pommes de terre", 2, "pièces"),
+      I("tomates concassées", 1, "boîte"), I("pois chiches en conserve", 1, "boîte"), I("petites pâtes", 80, "g"),
+      I("coriandre", 1, "botte"),
+    ],
+    etapes: [
+      "Cuire les légumes en dés avec les tomates dans 1,5 L d'eau, 25 minutes.",
+      "Ajouter pois chiches et pâtes, cuire 8 minutes.",
+      "Parsemer de coriandre ciselée.",
+    ],
+  },
+  {
+    id: "salade-carottes-cumin",
+    nom: "Salade de carottes au cumin et au citron",
+    cuisine: "tunisie",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: false, conservation: { frigo: 4, congel: 0 },
+    ingredients: [
+      I("carotte", 6, "pièces"), I("ail", 1, "gousse"), I("cumin", 1, "c. à café"), I("citron", 1, "pièce"),
+      I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire les carottes en rondelles à l'eau, 12 minutes, bien les égoutter.",
+      "Les mélanger avec ail écrasé, cumin, citron et huile. Se mange tiède ou froid.",
+    ],
+  },
+  {
+    id: "makarouna-poulet-tomate",
+    nom: "Makarouna : pâtes au poulet et à la sauce tomate",
+    cuisine: "tunisie",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("pâtes", 400, "g"), I("blanc de poulet", 400, "g"), I("tomates concassées", 2, "boîtes"),
+      I("oignon", 1, "pièce"), I("ail", 2, "gousses"), I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Faire revenir oignon, ail, cumin et poulet en dés.",
+      "Ajouter les tomates, mijoter 20 minutes.",
+      "Cuire les pâtes et les servir avec la sauce.",
+    ],
+  },
+  {
+    id: "tajine-epinards",
+    nom: "Tajine d'épinards (omelette au four)",
+    cuisine: "tunisie",
+    base: 6, groupes: TOUS, vegetarien: true, four: true,
+    prep: 15, cuisson: 40, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("oeufs", 6, "pièces"), I("épinards", 300, "g"), I("fromage râpé", 80, "g"), I("oignon", 1, "pièce"),
+    ],
+    etapes: [
+      "Faire tomber les épinards et l'oignon à la poêle, bien les égoutter.",
+      "Mélanger avec les œufs battus et le fromage.",
+      "Cuire 35 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "risotto-courgettes-petits-pois",
+    nom: "Risotto aux courgettes et aux petits pois",
+    cuisine: "italie",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 30, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("riz rond", 300, "g"), I("courgette", 2, "pièces"), I("petits pois", 200, "g"), I("oignon", 1, "pièce"),
+      I("bouillon de légumes", 1, "L"), I("parmesan", 40, "g"),
+    ],
+    etapes: [
+      "Faire revenir oignon et courgettes en dés, ajouter le riz.",
+      "Ajouter le bouillon chaud louche par louche, 20 minutes, avec les petits pois en fin de cuisson.",
+      "Terminer avec le parmesan.",
+    ],
+  },
+  {
+    id: "poulet-pizzaiola",
+    nom: "Poulet à la pizzaiola (tomate, olives et basilic)",
+    cuisine: "italie",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("cuisses de poulet", 6, "pièces"), I("tomates concassées", 2, "boîtes"), I("olives noires", 80, "g"),
+      I("ail", 2, "gousses"), I("basilic", 1, "botte"),
+    ],
+    etapes: [
+      "Dorer le poulet, ajouter l'ail et les tomates.",
+      "Mijoter 30 minutes à couvert, ajouter olives et basilic en fin de cuisson.",
+    ],
+  },
+  {
+    id: "lentilles-italienne",
+    nom: "Lentilles à l'italienne",
+    cuisine: "italie",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 35, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("lentilles vertes", 300, "g"), I("tomates concassées", 1, "boîte"), I("carotte", 2, "pièces"),
+      I("oignon", 1, "pièce"), I("ail", 1, "gousse"), I("persil", 1, "botte"),
+    ],
+    etapes: [
+      "Faire revenir oignon, carotte et ail en petits dés.",
+      "Ajouter lentilles, tomates et 60 cl d'eau, cuire 30 minutes.",
+      "Parsemer de persil haché.",
+    ],
+  },
+  {
+    id: "spezzatino-boeuf",
+    nom: "Spezzatino (ragoût de bœuf à la tomate)",
+    cuisine: "italie",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 20, cuisson: 90, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("boeuf à braiser", 700, "g"), I("tomates concassées", 2, "boîtes"), I("carotte", 3, "pièces"),
+      I("pommes de terre", 3, "pièces"), I("oignon", 1, "pièce"),
+    ],
+    etapes: [
+      "Dorer la viande en cubes avec l'oignon.",
+      "Ajouter tomates et carottes, mijoter 1 heure à couvert.",
+      "Ajouter les pommes de terre en dés, cuire 30 minutes de plus.",
+    ],
+  },
+  {
+    id: "tomates-farcies-riz",
+    nom: "Tomates farcies au bœuf et au riz",
+    cuisine: "france",
+    base: 4, groupes: TOUS, vegetarien: false, four: true,
+    prep: 25, cuisson: 40, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("tomate", 8, "pièces"), I("boeuf haché", 400, "g"), I("riz", 150, "g"), I("oignon", 1, "pièce"),
+      I("ail", 2, "gousses"), I("persil", 1, "botte"),
+    ],
+    etapes: [
+      "Cuire le riz. Couper le chapeau des tomates, les évider.",
+      "Mélanger bœuf, riz, oignon, ail, persil et la chair des tomates.",
+      "Farcir les tomates, cuire 40 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "dinde-aux-carottes",
+    nom: "Dinde mijotée aux carottes",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 45, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("escalope de dinde", 600, "g"), I("carotte", 5, "pièces"), I("oignon", 2, "pièces"),
+      I("pommes de terre", 600, "g"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Dorer la dinde en morceaux avec les oignons.",
+      "Ajouter carottes, pommes de terre et un grand verre d'eau, mijoter 40 minutes à couvert.",
+    ],
+  },
+  {
+    id: "salade-haricots-verts-pdt",
+    nom: "Salade de haricots verts et pommes de terre",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 15, cuisson: 20, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("haricots verts", 500, "g"), I("pommes de terre", 600, "g"), I("oignon", 1, "pièce"),
+      I("persil", 1, "botte"), I("huile d'olive", 3, "c. à soupe"), I("citron", 1, "pièce"),
+    ],
+    etapes: [
+      "Cuire pommes de terre et haricots verts à la vapeur, 20 minutes.",
+      "Mélanger avec oignon haché, persil, huile et citron.",
+    ],
+  },
+  {
+    id: "poulet-riz-petits-pois-orientale",
+    nom: "Poulet, riz et petits pois à l'orientale",
+    cuisine: "moyen-orient",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("blanc de poulet", 500, "g"), I("riz", 300, "g"), I("petits pois", 200, "g"), I("oignon", 1, "pièce"),
+      I("cannelle", 1, "c. à café"), I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Faire revenir oignon et poulet en dés avec cannelle et cumin.",
+      "Ajouter riz, petits pois et 60 cl d'eau, cuire 18 minutes à couvert.",
+    ],
+  },
+  {
+    id: "houmous-doux-carottes",
+    nom: "Purée de pois chiches et carottes (houmous doux)",
+    cuisine: "moyen-orient",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: true, conservation: { frigo: 4, congel: 2 },
+    note: "Sans sésame : convient aux familles allergiques.",
+    ingredients: [
+      I("pois chiches en conserve", 2, "boîtes"), I("carotte", 2, "pièces"), I("citron", 1, "pièce"),
+      I("huile d'olive", 2, "c. à soupe"), I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Cuire les carottes en rondelles 15 minutes.",
+      "Mixer avec pois chiches égouttés, citron, huile, cumin et un peu d'eau.",
+    ],
+  },
+  {
+    id: "loubieh-haricots-verts-tomate",
+    nom: "Loubieh : haricots verts mijotés à la tomate",
+    cuisine: "moyen-orient",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 30, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("haricots verts", 700, "g"), I("tomates concassées", 1, "boîte"), I("oignon", 1, "pièce"),
+      I("ail", 2, "gousses"), I("huile d'olive", 3, "c. à soupe"), I("coriandre", 1, "botte"),
+    ],
+    etapes: [
+      "Faire revenir oignon et ail dans l'huile.",
+      "Ajouter haricots verts et tomates, mijoter 25 minutes à couvert.",
+      "Terminer avec la coriandre.",
+    ],
+  },
+  {
+    id: "koshari",
+    nom: "Koshari (riz, lentilles, pâtes et sauce tomate)",
+    cuisine: "moyen-orient",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 20, cuisson: 40, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("riz", 200, "g"), I("lentilles vertes", 200, "g"), I("petites pâtes", 100, "g"),
+      I("tomates concassées", 2, "boîtes"), I("oignon", 3, "pièces"), I("cumin", 1, "c. à café"),
+      I("huile d'olive", 3, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire séparément lentilles, riz et pâtes.",
+      "Mijoter les tomates avec le cumin 15 minutes, dorer les oignons émincés dans l'huile.",
+      "Servir en couches : riz, lentilles, pâtes, sauce, oignons.",
+    ],
+  },
+  {
+    id: "colin-sauce-tomate-riz",
+    nom: "Colin à la tomate et riz",
+    base: 4, groupes: TOUS, vegetarien: false, four: false,
+    prep: 10, cuisson: 25, congelable: false, conservation: { frigo: 2, congel: 0 },
+    note: "Vérifier l'absence d'arêtes pour les petits.",
+    ingredients: [
+      I("filet de colin", 4, "pièces"), I("tomates concassées", 1, "boîte"), I("oignon", 1, "pièce"),
+      I("riz", 250, "g"), I("basilic", 1, "botte"),
+    ],
+    etapes: [
+      "Faire revenir l'oignon, ajouter les tomates, mijoter 10 minutes.",
+      "Poser le colin dans la sauce, cuire 10 minutes à couvert.",
+      "Servir avec le riz cuit et le basilic.",
+    ],
+  },
+  {
+    id: "cabillaud-poireaux-pdt",
+    nom: "Cabillaud, poireaux et pommes de terre",
+    cuisine: "france",
+    base: 4, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 25, congelable: false, conservation: { frigo: 2, congel: 0 },
+    note: "Vérifier l'absence d'arêtes pour les petits.",
+    ingredients: [
+      I("filet de cabillaud", 4, "pièces"), I("poireau", 3, "pièces"), I("pommes de terre", 600, "g"),
+      I("huile d'olive", 2, "c. à soupe"), I("citron", 1, "pièce"),
+    ],
+    etapes: [
+      "Cuire pommes de terre et poireaux à la vapeur, 15 minutes.",
+      "Ajouter le cabillaud, cuire 10 minutes.",
+      "Servir avec huile d'olive et citron.",
+    ],
+  },
+  {
+    id: "omelette-courgettes",
+    nom: "Omelette aux courgettes",
+    cuisine: "france",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 15, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("oeufs", 8, "pièces"), I("courgette", 2, "pièces"), I("oignon", 1, "pièce"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire revenir oignon et courgettes en dés, 8 minutes.",
+      "Verser les œufs battus, cuire à feu doux 6 minutes à couvert.",
+    ],
+  },
+  {
+    id: "poelee-poulet-legumes",
+    nom: "Poêlée de poulet et légumes",
+    base: 4, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 15, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("blanc de poulet", 500, "g"), I("courgette", 2, "pièces"), I("poivron", 2, "pièces"),
+      I("oignon", 1, "pièce"), I("huile d'olive", 2, "c. à soupe"),
+    ],
+    etapes: [
+      "Faire dorer le poulet en dés dans l'huile, 6 minutes.",
+      "Ajouter les légumes en dés, cuire 10 minutes à couvert.",
+    ],
+  },
+  {
+    id: "riz-petits-pois-oeufs",
+    nom: "Riz aux petits pois et aux œufs",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 5, cuisson: 20, congelable: false, conservation: { frigo: 2, congel: 0 },
+    ingredients: [
+      I("riz", 300, "g"), I("petits pois", 300, "g"), I("oeufs", 4, "pièces"), I("huile d'olive", 1, "c. à soupe"),
+    ],
+    etapes: [
+      "Cuire le riz avec les petits pois.",
+      "Faire des œufs brouillés, les mélanger au riz avec un filet d'huile.",
+    ],
+  },
+  {
+    id: "chili-poulet",
+    nom: "Chili de poulet aux haricots rouges",
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 15, cuisson: 35, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("blanc de poulet", 500, "g"), I("haricots rouges en conserve", 1, "boîte"), I("tomates concassées", 2, "boîtes"),
+      I("oignon", 1, "pièce"), I("maïs", 1, "boîte"), I("cumin", 1, "c. à café"),
+    ],
+    etapes: [
+      "Faire revenir oignon et poulet en dés avec le cumin.",
+      "Ajouter tomates et haricots égouttés, mijoter 25 minutes.",
+      "Ajouter le maïs en fin de cuisson.",
+    ],
+  },
+  {
+    id: "gratin-patate-douce-courgettes",
+    nom: "Gratin de patate douce et courgettes",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: true, four: true, plaques: false,
+    prep: 20, cuisson: 45, congelable: false, conservation: { frigo: 3, congel: 0 },
+    ingredients: [
+      I("patate douce", 800, "g"), I("courgette", 2, "pièces"), I("crème fraîche", 15, "cl"),
+      I("fromage râpé", 80, "g"), I("ail", 1, "gousse"),
+    ],
+    etapes: [
+      "Trancher finement patates douces et courgettes, les disposer en couches avec l'ail.",
+      "Verser la crème, couvrir de fromage, cuire 45 minutes à 180 °C.",
+    ],
+  },
+  {
+    id: "soupe-chou-fleur-curcuma",
+    nom: "Soupe de chou-fleur au curcuma",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("chou-fleur", 1, "pièce"), I("pommes de terre", 2, "pièces"), I("oignon", 1, "pièce"), I("curcuma", 1, "c. à café"),
+    ],
+    etapes: [
+      "Cuire chou-fleur en bouquets, pommes de terre et oignon dans 1,2 L d'eau, 25 minutes.",
+      "Ajouter le curcuma, mixer.",
+    ],
+  },
+  {
+    id: "curry-poulet-patate-douce",
+    nom: "Curry de poulet à la patate douce",
+    base: 6, groupes: GRANDS, vegetarien: false, four: false,
+    prep: 15, cuisson: 30, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("blanc de poulet", 500, "g"), I("patate douce", 600, "g"), I("lait de coco", 40, "cl"),
+      I("curry doux", 2, "c. à café"), I("oignon", 1, "pièce"),
+    ],
+    etapes: [
+      "Faire revenir oignon, poulet en dés et curry.",
+      "Ajouter patate douce en dés et lait de coco, mijoter 25 minutes.",
+    ],
+  },
+  {
+    id: "galettes-pdt-carottes",
+    nom: "Galettes de pommes de terre et carottes",
+    base: 4, groupes: TOUS, vegetarien: true, four: false,
+    prep: 20, cuisson: 15, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("pommes de terre", 600, "g"), I("carotte", 2, "pièces"), I("oeufs", 2, "pièces"),
+      I("farine", 3, "c. à soupe"), I("huile d'olive", 3, "c. à soupe"),
+    ],
+    etapes: [
+      "Râper pommes de terre et carottes, bien les presser.",
+      "Mélanger avec œufs et farine, former des galettes.",
+      "Dorer 5 à 6 minutes de chaque côté dans l'huile.",
+    ],
+  },
+  {
+    id: "dahl-epinards",
+    nom: "Dahl de lentilles corail aux épinards",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("lentilles corail", 300, "g"), I("épinards", 200, "g"), I("tomates concassées", 1, "boîte"),
+      I("oignon", 1, "pièce"), I("curcuma", 1, "c. à café"), I("lait de coco", 20, "cl"),
+    ],
+    etapes: [
+      "Faire revenir l'oignon avec le curcuma.",
+      "Ajouter lentilles, tomates et 60 cl d'eau, cuire 20 minutes.",
+      "Ajouter épinards et lait de coco, cuire 3 minutes.",
+    ],
+  },
+  {
+    id: "haricots-rouges-riz",
+    nom: "Haricots rouges et riz aux poivrons",
+    base: 6, groupes: TOUS, vegetarien: true, four: false,
+    prep: 10, cuisson: 25, congelable: true, conservation: { frigo: 4, congel: 3 },
+    ingredients: [
+      I("haricots rouges en conserve", 2, "boîtes"), I("riz", 250, "g"), I("poivron", 2, "pièces"),
+      I("tomates concassées", 1, "boîte"), I("oignon", 1, "pièce"),
+    ],
+    etapes: [
+      "Faire revenir oignon et poivrons en dés, ajouter tomates et haricots égouttés, mijoter 15 minutes.",
+      "Cuire le riz et le servir avec les haricots.",
+    ],
+  },
+  {
+    id: "poulet-citron-riz",
+    nom: "Poulet au citron et riz",
+    cuisine: "france",
+    base: 6, groupes: TOUS, vegetarien: false, four: false,
+    prep: 15, cuisson: 35, congelable: true, conservation: { frigo: 3, congel: 3 },
+    ingredients: [
+      I("blanc de poulet", 600, "g"), I("citron", 2, "pièces"), I("riz", 300, "g"), I("ail", 2, "gousses"),
+      I("persil", 1, "botte"),
+    ],
+    etapes: [
+      "Dorer le poulet en morceaux avec l'ail.",
+      "Ajouter le jus des citrons et un verre d'eau, mijoter 20 minutes.",
+      "Cuire le riz, servir avec le persil.",
+    ],
+  },
 ];
 
 // Les allergènes ne sont plus écrits à la main : ils sont calculés une fois pour toutes ici.

@@ -17,9 +17,9 @@ const L = vm.runInContext(
 
 const membre = (age, allergies = []) => ({ id: age, nom: age, age, allergies });
 
-test("la base contient 108 recettes aux identifiants uniques", () => {
-  assert.strictEqual(L.RECETTES.length, 108);
-  assert.strictEqual(new Set(L.RECETTES.map((r) => r.id)).size, 108);
+test("la base contient 148 recettes aux identifiants uniques", () => {
+  assert.strictEqual(L.RECETTES.length, 148);
+  assert.strictEqual(new Set(L.RECETTES.map((r) => r.id)).size, 148);
 });
 
 test("chaque recette est complète et cohérente", () => {
@@ -346,7 +346,7 @@ test("un ingrédient inconnu est traité comme dangereux : la recette est écart
 
 test("les trous de la base sont comblés : bébé, sans gluten, sans lait, sans œuf, végétarien", () => {
   const compte = (filtre) => L.RECETTES.filter(filtre).length;
-  assert.ok(compte((r) => r.groupes.includes("bebe")) >= 40);
+  assert.ok(compte((r) => r.groupes.includes("bebe")) >= 70);
   assert.ok(compte((r) => !r.allergenes.includes("gluten")) >= 55);
   assert.ok(compte((r) => !r.allergenes.includes("lactose")) >= 70);
   assert.ok(compte((r) => !r.allergenes.includes("oeufs")) >= 85);
@@ -394,27 +394,52 @@ test("quand rien ne convient, on dit quel réglage bloque", () => {
     { nom: "Léa", age: "adulte", allergies: [] },
     { nom: "Tom", age: "bebe", allergies: ["gluten", "lactose", "oeufs"] },
   ];
-  const filtres = { type: "repas", cuisine: "moyen-orient", vegetarien: true, sansFour: true, tempsMax: 30 };
+  // Petit-déjeuner tunisien végétarien pour un bébé sans gluten, lait ni œufs : rien.
+  const filtres = { type: "petit-dej", cuisine: "tunisie", vegetarien: true };
   assert.strictEqual(L.recettesCompatibles(membres, filtres).length, 0);
   const pistes = L.diagnostiquerAucune(membres, filtres);
   assert.ok(pistes.length >= 1);
-  for (const p of pistes) {
-    assert.ok(p.nombre > 0, p.reglage);
-    assert.ok(typeof p.reglage === "string" && p.reglage.length > 3);
-  }
-  // Les pistes sont triées de la plus efficace à la moins efficace.
+  for (const p of pistes) assert.ok(p.nombre > 0 && p.reglage.length > 3, p.reglage);
   const nombres = pistes.map((p) => p.nombre);
-  assert.strictEqual(J(nombres), J([...nombres].sort((a, b) => b - a)));
+  assert.strictEqual(J(nombres), J([...nombres].sort((a, b) => b - a)), "pistes triées de la plus efficace à la moins efficace");
   // Chaque piste est vraie : retirer ce réglage donne bien ce nombre de recettes.
-  const temps = pistes.find((p) => /limite de temps/.test(p.reglage));
-  assert.ok(temps, "la limite de temps doit être signalée");
-  assert.strictEqual(L.recettesCompatibles(membres, { ...filtres, tempsMax: 0 }).length, temps.nombre);
-  const cuisine = pistes.find((p) => /cuisine/.test(p.reglage));
-  assert.strictEqual(L.recettesCompatibles(membres, { ...filtres, cuisine: "toutes" }).length, cuisine.nombre);
+  const type = pistes.find((p) => /type de plat/.test(p.reglage));
+  assert.ok(type, "le type de plat doit être signalé");
+  assert.strictEqual(L.recettesCompatibles(membres, { ...filtres, type: "tout" }).length, type.nombre);
+});
+
+test("le diagnostic signale aussi la limite due aux appareils et les intolérances d'un membre", () => {
+  const membres = [{ nom: "Léa", age: "adulte", allergies: [] }, { nom: "Tom", age: "bebe", allergies: ["gluten", "lactose", "oeufs"] }];
+  const filtres = { type: "repas", cuisine: "tunisie", vegetarien: true, sansFour: true, tempsMax: 30, appareils: ["four"] };
+  assert.strictEqual(L.recettesCompatibles(membres, filtres).length, 0);
+  const appareils = L.diagnostiquerAucune(membres, filtres).find((p) => /appareils/.test(p.reglage));
+  assert.ok(appareils && appareils.nombre > 0);
+  const avecMembre = L.diagnostiquerAucune(membres, { type: "petit-dej", cuisine: "france", vegetarien: true, sansFour: true, tempsMax: 30 });
+  assert.ok(avecMembre.some((p) => /intolérances de Tom/.test(p.reglage)));
 });
 
 test("sans piste simple, le diagnostic le dit au lieu de mentir", () => {
   const membres = [{ nom: "A", age: "adulte", allergies: ["gluten", "lactose", "oeufs", "poisson", "celeri", "soja", "sesame", "arachides", "fruits_a_coque", "crustaces"] }];
   const pistes = L.diagnostiquerAucune(membres, { type: "petit-dej", cuisine: "tunisie", vegetarien: true });
   assert.ok(Array.isArray(pistes));
+});
+
+test("la base couvre les petits-déjeuners, goûters et chaque cuisine pour tous les régimes", () => {
+  const compte = (f) => L.RECETTES.filter(f).length;
+  assert.ok(compte((r) => r.type === "petit-dej") >= 6, "petits-déjeuners");
+  assert.ok(compte((r) => r.type === "gouter") >= 10, "goûters");
+  assert.ok(compte((r) => !r.type && r.prep + r.cuisson <= 35) >= 40, "repas en 35 minutes ou moins");
+  for (const cuisine of ["france", "tunisie", "italie", "moyen-orient"]) {
+    const dans = (f) => compte((r) => r.cuisine === cuisine && f(r));
+    assert.ok(dans(() => true) >= 15, `${cuisine} : total`);
+    assert.ok(dans((r) => !r.allergenes.includes("gluten")) >= 8, `${cuisine} : sans gluten`);
+    assert.ok(dans((r) => !r.allergenes.includes("lactose")) >= 8, `${cuisine} : sans lait`);
+    assert.ok(dans((r) => r.vegetarien) >= 7, `${cuisine} : végétarien`);
+    assert.ok(dans((r) => r.groupes.includes("bebe")) >= 5, `${cuisine} : bébé`);
+  }
+  // Chaque intolérance seule, avec un bébé, laisse un vrai choix.
+  for (const allergene of Object.keys(L.ALLERGENES)) {
+    const n = L.recettesCompatibles([{ age: "adulte", allergies: [allergene] }, { age: "bebe", allergies: [] }]).length;
+    assert.ok(n >= 25, `${allergene} + bébé : ${n} recettes`);
+  }
 });
