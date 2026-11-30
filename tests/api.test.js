@@ -1,14 +1,14 @@
 // Tests du serveur local et de /api/generate, sans appeler l'API Anthropic.
 const test = require("node:test");
 const assert = require("node:assert");
-const { creerServeur, EntreeSchema, ResultatSchema, construireMessage, MODELE } = require("../server.js");
+const { creerServeur, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE } = require("../server.js");
 
 const resultatType = {
   recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours" }],
   courses: [{ rayon: "Légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }],
-  deroule: [{ minute: 0, action: "Éplucher", recette: "Soupe" }],
+  deroule: [{ minute: 0, action: "Éplucher", recette: "Soupe", appareil: "" }],
 };
-const entreeValide = { personnes: 4, regime: "sans arachides", cuisine: "libre", temps: 120, frigo: "riz" };
+const entreeValide = { personnes: 4, regime: "sans arachides", cuisine: "libre", temps: 120, frigo: "riz", ustensiles: ["plaques", "four", "cocotte_minute"] };
 
 async function avecServeur(generer, fn) {
   const serveur = creerServeur(generer);
@@ -103,4 +103,23 @@ test("les schémas acceptent les données types et le message contient les 5 cha
   assert.ok(ResultatSchema.safeParse(resultatType).success);
   const m = construireMessage(entreeValide);
   for (const morceau of ["4", "sans arachides", "au choix", "120", "riz"]) assert.ok(m.includes(morceau), morceau);
+});
+
+test("les appareils sont validés, facultatifs et transmis à l'IA", async () => {
+  const sans = { ...entreeValide }; delete sans.ustensiles;
+  assert.deepStrictEqual(EntreeSchema.parse(sans).ustensiles, []);
+  assert.ok(!EntreeSchema.safeParse({ ...entreeValide, ustensiles: ["lance-flammes"] }).success);
+  assert.ok(!EntreeSchema.safeParse({ ...entreeValide, ustensiles: "four" }).success);
+  assert.ok(EntreeSchema.safeParse({ ...entreeValide, ustensiles: Object.keys(USTENSILES) }).success);
+
+  const avec = construireMessage(EntreeSchema.parse(entreeValide));
+  assert.match(avec, /Appareils disponibles : plaques de cuisson ; four ; cocotte-minute/);
+  const aucun = construireMessage(EntreeSchema.parse({ ...entreeValide, ustensiles: [] }));
+  assert.match(aucun, /matériel de base uniquement/);
+});
+
+test("la consigne demande d'adapter le déroulé aux appareils", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(src, /Adapte les recettes ET le déroulé aux appareils/);
+  assert.match(src, /Sans four, ne propose aucune cuisson au four/);
 });

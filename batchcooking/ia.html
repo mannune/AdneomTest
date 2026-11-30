@@ -49,6 +49,7 @@
     .puces button { border: none; background: transparent; color: var(--texte); width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; line-height: 1; }
     .rapides { display: flex; flex-wrap: wrap; gap: 6px; }
     .rapides button { padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 999px; background: transparent; color: var(--texte); font-size: 0.9rem; }
+    .badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent-doux); font-size: 0.8rem; }
     .groupe { margin: 8px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; color: var(--gris); }
 
     button { font: inherit; cursor: pointer; }
@@ -140,6 +141,26 @@
         <p class="discret" id="frigo-etat">Aucun ingrédient ajouté.</p>
         <p class="groupe">Ajouts rapides</p>
         <div class="rapides" id="frigo-rapides"></div>
+
+        <span class="etiquette" id="ustensiles-etiquette">6. Mes appareils et ustensiles</span>
+        <details class="menu" id="ustensiles">
+          <summary id="ustensiles-resume" aria-labelledby="ustensiles-etiquette ustensiles-resume">Plaques, Four</summary>
+          <div class="options">
+            <p class="discret">Cochez ce que vous avez : le plan et le déroulé s'adaptent (cuissons en parallèle, temps raccourcis).</p>
+            <label><input type="checkbox" name="ustensile" value="plaques" checked> Plaques de cuisson</label>
+            <label><input type="checkbox" name="ustensile" value="four" checked> Four</label>
+            <label><input type="checkbox" name="ustensile" value="micro_ondes"> Micro-ondes</label>
+            <label><input type="checkbox" name="ustensile" value="cocotte_minute"> Cocotte-minute</label>
+            <label><input type="checkbox" name="ustensile" value="mijoteuse"> Mijoteuse (cuisson lente)</label>
+            <label><input type="checkbox" name="ustensile" value="robot_cuiseur"> Robot cuiseur (Thermomix, Companion…)</label>
+            <label><input type="checkbox" name="ustensile" value="airfryer"> Friteuse à air (airfryer)</label>
+            <label><input type="checkbox" name="ustensile" value="cuiseur_vapeur"> Cuiseur vapeur</label>
+            <label><input type="checkbox" name="ustensile" value="cuiseur_riz"> Cuiseur à riz</label>
+            <label><input type="checkbox" name="ustensile" value="mixeur"> Mixeur plongeant ou blender</label>
+            <label><input type="checkbox" name="ustensile" value="robot_menager"> Robot ménager (hachoir, râpe)</label>
+            <label><input type="checkbox" name="ustensile" value="congelateur"> Congélateur</label>
+          </div>
+        </details>
 
         <button class="principal" id="btn-generer" type="submit">Générer mon plan</button>
         <p class="erreur" id="erreur" role="alert" hidden></p>

@@ -89,6 +89,7 @@ function afficherDeroule(zone) {
     el("span", { classe: "minute", texte: `${e.minute} min` }),
     document.createTextNode(`${e.action} `),
     el("span", { classe: "discret", texte: `(${e.recette})` }),
+    ...(e.appareil ? [el("span", { classe: "badge", texte: e.appareil })] : []),
   ]))));
 }
 
@@ -134,7 +135,7 @@ function texteOnglet() {
     ).join("\n\n");
   }
   return [...resultat.deroule].sort((a, b) => a.minute - b.minute)
-    .map((e) => `${e.minute} min - ${e.action} (${e.recette})`).join("\n");
+    .map((e) => `${e.minute} min - ${e.action} (${e.recette})${e.appareil ? " [" + e.appareil + "]" : ""}`).join("\n");
 }
 
 async function copier() {
@@ -274,6 +275,18 @@ function majResumeRegime() {
   else resume.textContent = `${tous.slice(0, 2).join(", ")} +${tous.length - 2}`;
 }
 
+function casesUstensiles() {
+  return [...document.querySelectorAll('input[name="ustensile"]')];
+}
+
+function majResumeUstensiles() {
+  const noms = casesUstensiles().filter((c) => c.checked).map((c) => c.parentElement.textContent.trim());
+  const resume = document.getElementById("ustensiles-resume");
+  if (noms.length === 0) resume.textContent = "Matériel de base seulement";
+  else if (noms.length <= 2) resume.textContent = noms.join(", ");
+  else resume.textContent = `${noms.slice(0, 2).join(", ")} +${noms.length - 2}`;
+}
+
 function lireFormulaire() {
   const f = document.getElementById("formulaire");
   return {
@@ -282,6 +295,7 @@ function lireFormulaire() {
     cuisine: f.cuisine.value,
     temps: Number(f.temps.value),
     frigo: frigo.join(", "),
+    ustensiles: casesUstensiles().filter((c) => c.checked).map((c) => c.value),
   };
 }
 
@@ -299,6 +313,10 @@ function restaurerFormulaire() {
   for (const c of casesRegime()) c.checked = choix.includes(c.value);
   if (typeof valeurs.regimeAutre === "string") document.getElementById("regime-autre").value = valeurs.regimeAutre;
   majResumeRegime();
+  if (Array.isArray(valeurs.ustensiles)) {
+    for (const c of casesUstensiles()) c.checked = valeurs.ustensiles.includes(c.value);
+  }
+  majResumeUstensiles();
 }
 
 function montrerErreur(message) {
@@ -372,11 +390,13 @@ function init() {
 
   document.getElementById("formulaire").addEventListener("submit", generer);
   for (const c of casesRegime()) c.addEventListener("change", majResumeRegime);
+  for (const c of casesUstensiles()) c.addEventListener("change", majResumeUstensiles);
   document.getElementById("regime-autre").addEventListener("input", majResumeRegime);
   // Ferme la liste déroulante quand on clique ailleurs.
   document.addEventListener("click", (e) => {
-    const menu = document.getElementById("regime");
-    if (menu.open && !menu.contains(e.target)) menu.open = false;
+    for (const menu of document.querySelectorAll("details.menu")) {
+      if (menu.open && !menu.contains(e.target)) menu.open = false;
+    }
   });
   document.getElementById("btn-copier").addEventListener("click", copier);
   document.getElementById("btn-effacer").addEventListener("click", () => {

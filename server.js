@@ -21,7 +21,23 @@ const CUISINES = {
   "moyen-orient": "du Moyen-Orient",
 };
 
-// ---------- Entrée : les 5 champs du formulaire ----------
+// Appareils que la maman peut cocher. Le texte guide l'IA pour adapter recettes et déroulé.
+const USTENSILES = {
+  plaques: "plaques de cuisson",
+  four: "four",
+  micro_ondes: "micro-ondes",
+  cocotte_minute: "cocotte-minute (autocuiseur) : cuissons rapides sous pression",
+  mijoteuse: "mijoteuse (cuisson lente) : cuit seule pendant des heures, à lancer en premier",
+  robot_cuiseur: "robot cuiseur (type Thermomix ou Companion) : hache, cuit et mixe",
+  airfryer: "friteuse à air (airfryer)",
+  cuiseur_vapeur: "cuiseur vapeur",
+  cuiseur_riz: "cuiseur à riz",
+  mixeur: "mixeur plongeant ou blender",
+  robot_menager: "robot ménager (hachoir, râpe électrique)",
+  congelateur: "congélateur",
+};
+
+// ---------- Entrée : les champs du formulaire ----------
 
 const EntreeSchema = z.object({
   personnes: z.number().int().min(1).max(12),
@@ -29,6 +45,7 @@ const EntreeSchema = z.object({
   cuisine: z.enum(Object.keys(CUISINES)),
   temps: z.number().int().min(30).max(300),
   frigo: z.string().trim().max(600),
+  ustensiles: z.array(z.enum(Object.keys(USTENSILES))).max(Object.keys(USTENSILES).length).default([]),
 });
 
 // ---------- Sortie : structure demandée à Claude ----------
@@ -50,6 +67,7 @@ const ResultatSchema = z.object({
     minute: z.number(),
     action: z.string(),
     recette: z.string(),
+    appareil: z.string(),
   })),
 });
 
@@ -64,7 +82,10 @@ Règles :
 - Utilise en priorité les ingrédients déjà disponibles. La liste de courses ne contient que ce qui manque, groupé par rayon (fruits et légumes, boucherie et poissonnerie, crémerie, épicerie, etc.).
 - Le déroulé organise la session de cuisine pour tenir dans le temps disponible : chaque ligne donne la minute de départ (0 = début), l'action et la recette concernée, en faisant avancer plusieurs recettes en parallèle.
 - Pour chaque recette, indique la durée de conservation au frigo et au congélateur de façon prudente.
-- Évite le porc et l'alcool.`;
+- Évite le porc et l'alcool.
+- Les appareils disponibles sont listés dans <foyer>. N'utilise QUE ces appareils, en plus du matériel de base (casseroles, poêles, couteaux, planches, saladiers). Sans four, ne propose aucune cuisson au four ; sans plaques de cuisson, privilégie les autres appareils.
+- Adapte les recettes ET le déroulé aux appareils : lance d'abord les cuissons longues ou passives (mijoteuse, four), fais travailler plusieurs appareils en parallèle (four, plaques, cocotte-minute, cuiseur à riz), utilise la cocotte-minute pour raccourcir les cuissons, le mixeur ou le robot pour gagner du temps sur les soupes et les hachages.
+- Dans le déroulé, indique pour chaque ligne l'appareil utilisé dans le champ « appareil » (chaîne vide si aucun).`;
 
 function construireMessage(e) {
   return `<foyer>
@@ -73,6 +94,7 @@ Allergies, intolérances, régime : ${e.regime || "aucun"}
 Cuisine souhaitée : ${CUISINES[e.cuisine]}
 Temps disponible pour la session de cuisine : ${e.temps} minutes
 Ingrédients déjà disponibles : ${e.frigo || "aucun renseigné"}
+Appareils disponibles : ${e.ustensiles.length ? e.ustensiles.map((k) => USTENSILES[k]).join(" ; ") : "aucun appareil particulier (matériel de base uniquement)"}
 </foyer>
 
 Génère le plan de batch cooking.`;
@@ -131,9 +153,9 @@ async function genererFictif(entree) {
       { rayon: "Boucherie", articles: [{ nom: "blanc de poulet", quantite: "600 g" }] },
     ],
     deroule: [
-      { minute: 0, action: "Éplucher les carottes et l'oignon", recette: "Soupe de carottes" },
-      { minute: 10, action: "Lancer la cuisson du riz", recette: "Riz et poulet" },
-      { minute: 20, action: "Mixer la soupe", recette: "Soupe de carottes" },
+      { minute: 0, action: "Éplucher les carottes et l'oignon", recette: "Soupe de carottes", appareil: "" },
+      { minute: 10, action: "Lancer la cuisson du riz", recette: "Riz et poulet", appareil: entree.ustensiles.includes("cuiseur_riz") ? "cuiseur à riz" : "plaques de cuisson" },
+      { minute: 20, action: "Mixer la soupe", recette: "Soupe de carottes", appareil: entree.ustensiles.includes("mixeur") ? "mixeur" : "" },
     ],
   };
 }
@@ -274,7 +296,7 @@ function creerServeur(generer = process.env.MOCK_IA ? genererFictif : genererAve
   });
 }
 
-module.exports = { creerServeur, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+module.exports = { creerServeur, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
