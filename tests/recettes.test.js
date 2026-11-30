@@ -11,7 +11,7 @@ for (const f of ["recipes.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
@@ -144,34 +144,62 @@ test("l'âge d'un enfant détermine sa tranche", () => {
   for (const [age, groupe] of attendu) assert.strictEqual(L.groupeAge(age), groupe, `${age} ans`);
 });
 
-test("le foyer (adultes + âges) donne les bons membres et allergies", () => {
-  const foyer = { adultes: 2, enfants: [1, 6, 14], allergies: ["poisson"] };
+const J = (x) => JSON.stringify(x);
+
+test("chaque membre a ses propres intolérances et le plan les cumule", () => {
+  const foyer = L.foyerValide({
+    adultes: [{ nom: "Léa", allergies: ["gluten"] }, { nom: "", allergies: [] }],
+    enfants: [{ nom: "Tom", age: 1, allergies: ["oeufs"] }, { age: 6, allergies: [] }, { age: 14, allergies: ["poisson"] }],
+  });
   const membres = L.membresDepuisFoyer(foyer);
-  assert.strictEqual(JSON.stringify(membres.map((m) => m.age)), JSON.stringify(["adulte", "adulte", "bebe", "enfant", "ado"]));
-  assert.ok(membres.every((m) => m.allergies.includes("poisson")));
-  // Un foyer avec un bébé n'a que des recettes adaptées aux bébés, sans poisson.
+  assert.strictEqual(J(membres.map((m) => m.age)), J(["adulte", "adulte", "bebe", "enfant", "ado"]));
+  assert.strictEqual(J(membres.map((m) => m.nom)), J(["Léa", "Adulte 2", "Tom", "Enfant 2", "Enfant 3"]));
+  assert.strictEqual(J(membres[0].allergies), '["gluten"]');
+  assert.strictEqual(J(membres[1].allergies), "[]");
+  assert.strictEqual(L.resumeAllergies(membres), "Léa : Gluten · Tom : Œufs · Enfant 3 : Poisson");
+  // Une seule personne allergique suffit à écarter la recette pour tout le foyer.
   const recettes = L.recettesCompatibles(membres, { type: "tout" });
-  assert.ok(recettes.length > 5);
-  assert.ok(recettes.every((r) => r.groupes.includes("bebe") && !r.allergenes.includes("poisson")));
+  assert.ok(recettes.length > 3);
+  for (const r of recettes) {
+    assert.ok(r.groupes.includes("bebe"), r.id);
+    for (const a of ["gluten", "oeufs", "poisson"]) assert.ok(!r.allergenes.includes(a), `${r.id} contient ${a}`);
+  }
 });
 
-test("les anciennes données (une fiche par personne) sont converties", () => {
+test("une intolérance d'un seul membre n'affecte pas les autres tant qu'il n'y en a pas", () => {
+  const sans = L.membresDepuisFoyer(L.foyerValide({ adultes: [{}, {}], enfants: [] }));
+  const avec = L.membresDepuisFoyer(L.foyerValide({ adultes: [{}, { allergies: ["lactose"] }], enfants: [] }));
+  assert.ok(L.recettesCompatibles(avec, { type: "tout" }).length < L.recettesCompatibles(sans, { type: "tout" }).length);
+});
+
+test("les anciens formats du foyer sont convertis sans perdre d'intolérance", () => {
+  // Format précédent : nombre d'adultes, âges, intolérances communes.
+  const f1 = L.foyerValide({ adultes: 2, enfants: [1, 6], allergies: ["poisson"] });
+  assert.strictEqual(f1.adultes.length, 2);
+  assert.strictEqual(J(f1.enfants.map((e) => e.age)), "[1,6]");
+  assert.ok([...f1.adultes, ...f1.enfants].every((p) => J(p.allergies) === '["poisson"]'));
+  // Tout premier format : une fiche par personne, avec prénom et intolérances.
   const anciens = [
-    { age: "adulte", allergies: ["gluten"] }, { age: "adulte", allergies: [] },
-    { age: "enfant", allergies: ["gluten", "oeufs"] }, { age: "bebe", allergies: [] },
+    { nom: "Léa", age: "adulte", allergies: ["gluten"] }, { nom: "Sam", age: "adulte", allergies: [] },
+    { nom: "Tom", age: "enfant", allergies: ["gluten", "oeufs"] }, { nom: "Bébé", age: "bebe", allergies: [] },
   ];
-  const foyer = L.foyerDepuisAnciensMembres(anciens);
-  assert.strictEqual(foyer.adultes, 2);
-  assert.strictEqual(JSON.stringify(foyer.enfants), "[8,1]");
-  assert.strictEqual(JSON.stringify([...foyer.allergies].sort()), '["gluten","oeufs"]');
+  const f2 = L.foyerDepuisAnciensMembres(anciens);
+  assert.strictEqual(J(f2.adultes.map((p) => p.nom)), '["Léa","Sam"]');
+  assert.strictEqual(J(f2.enfants.map((p) => [p.nom, p.age, p.allergies])), '[["Tom",8,["gluten","oeufs"]],["Bébé",1,[]]]');
 });
 
 test("un foyer enregistré corrompu est corrigé", () => {
-  const f = L.foyerValide({ adultes: 99, enfants: [5, -3, "x", 40, 7], allergies: ["poisson", "inconnu"] });
-  assert.strictEqual(f.adultes, 2);
-  assert.strictEqual(JSON.stringify(f.enfants), "[5,6,6,6,7]");
-  assert.strictEqual(JSON.stringify(f.allergies), '["poisson"]');
+  const f = L.foyerValide({
+    adultes: [{ nom: "x".repeat(50), allergies: ["poisson", "inconnu", "poisson"] }],
+    enfants: [5, -3, "x", 40, { age: 7 }],
+  });
+  assert.strictEqual(f.adultes[0].nom.length, 20);
+  assert.strictEqual(J(f.adultes[0].allergies), '["poisson"]');
+  assert.strictEqual(J(f.enfants.map((e) => e.age)), "[5,6,6,6,7]");
+  assert.strictEqual(L.foyerValide({ adultes: 99 }).adultes.length, 6);
   assert.strictEqual(L.foyerValide({ enfants: new Array(20).fill(5) }).enfants.length, 8);
+  assert.strictEqual(L.foyerValide(null).adultes.length, 2);
+  assert.strictEqual(L.foyerValide("n'importe quoi").enfants.length, 0);
 });
 
 test("le filtre de temps va jusqu'à 3 heures et couvre toutes les recettes", () => {

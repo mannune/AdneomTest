@@ -92,7 +92,17 @@
       color: var(--texte); font: inherit; font-size: 0.9rem; cursor: pointer; }
     .puce-choix[aria-pressed="true"] { background: var(--accent-doux); border: 1px solid var(--accent); font-weight: 600; }
     .puce-choix[aria-pressed="true"]::before { content: "✓ "; color: var(--vert); }
-    .age-enfant { margin-top: 4px; }
+    .personne { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--fond); }
+    .personne label { margin-top: 8px; }
+    details.menu { border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); margin-top: 10px; }
+    details.menu summary { padding: 12px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 8px; }
+    details.menu summary::-webkit-details-marker { display: none; }
+    details.menu summary::after { content: "▾"; color: var(--gris); }
+    details.menu[open] summary::after { content: "▴"; }
+    details.menu .options { border-top: 1px solid var(--bord); padding: 8px 12px 12px; }
+    details.menu .options label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; color: var(--texte); }
+    details.menu .options input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+
     .minute { display: inline-block; min-width: 4.2em; font-weight: 600; color: var(--accent); }
     .ok { color: var(--vert); }
     .alerte { color: var(--accent); font-weight: 600; }
@@ -131,10 +141,11 @@
           <button type="button" class="petit" id="enfants-plus" aria-label="Un enfant de plus">+</button>
         </div>
       </div>
-      <div id="ages-enfants"></div>
       <p class="discret" id="foyer-resume"></p>
-      <h3>Intolérances / allergies du foyer</h3>
-      <div class="checks" id="foyer-allergies"></div>
+      <p class="alerte" id="foyer-allergies-resume"></p>
+      <h3>Qui mange ? Intolérances de chacun</h3>
+      <p class="discret">Les recettes proposées conviennent à toutes les personnes du foyer.</p>
+      <div id="membres-foyer"></div>
       <h3>Mes appareils et ustensiles</h3>
       <p class="discret">Cochez ce que vous avez : les recettes impossibles sont écartées et le déroulé s'adapte (cuissons en parallèle, temps raccourcis).</p>
       <div class="checks" id="appareils"></div>
