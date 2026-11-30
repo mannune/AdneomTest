@@ -32,6 +32,7 @@ const etat = {
   frigo: [],   // noms d'ingrédients disponibles
   appareils: [...APPAREILS_PAR_DEFAUT],
   coches: new Set(), // articles de la liste de courses déjà cochés
+  forcees: new Set(), // recettes ajoutées au plan depuis « Idées avec alternatives »
 };
 
 // ---------- Utilitaires ----------
@@ -271,11 +272,12 @@ function diagnostiquerAucune(membres, filtres) {
     ["le choix de la cuisine", filtres.cuisine && filtres.cuisine !== "toutes", { ...filtres, cuisine: "toutes" }],
     ["le type de plat", (filtres.type || "repas") !== "tout", { ...filtres, type: "tout" }],
     ["la limite due à vos appareils", filtres.appareils, { ...filtres, appareils: undefined }],
+    ["les alternatives (remplacement d'ingrédients)", !filtres.alternatives, { ...filtres, alternatives: true }, "En activant"],
   ];
-  for (const [nom, actif, assoupli] of reglages) {
+  for (const [nom, actif, assoupli, verbe] of reglages) {
     if (!actif) continue;
     const n = nb(membres, assoupli);
-    if (n > 0) pistes.push({ reglage: nom, nombre: n });
+    if (n > 0) pistes.push({ reglage: nom, nombre: n, verbe: verbe || "En retirant" });
   }
   membres.forEach((m, i) => {
     if (!m.allergies.length) return;
@@ -330,6 +332,105 @@ function texteCourses(articles) {
     .join("\n\n");
 }
 
+// ---------- Alternatives : remplacer un ingrédient plutôt qu'écarter la recette ----------
+
+// Contraintes du foyer : allergènes de tous les membres, et préférences (végétarien, végétalien).
+function contraintesFoyer(membres, filtres = {}) {
+  const allergenes = new Set(membres.flatMap((m) => m.allergies));
+  let vegetarien = Boolean(filtres.vegetarien);
+  if (filtres.vegetalien) {
+    allergenes.add("lactose");
+    allergenes.add("oeufs");
+    vegetarien = true;
+  }
+  return { allergenes, vegetarien };
+}
+
+function ingredientPose(nom, contraintes) {
+  const allergenes = INGREDIENTS[nom] || Object.keys(ALLERGENES); // inconnu : traité comme dangereux
+  return allergenes.some((a) => contraintes.allergenes.has(a)) || (contraintes.vegetarien && VIANDES.includes(nom));
+}
+
+// Remplacements possibles pour un ingrédient donné (qte = quantité dans la recette), sans jamais
+// introduire un allergène du foyer ni de la viande pour un foyer végétarien.
+function optionsSubstitution(ing, contraintes) {
+  return (SUBSTITUTIONS[ing.nom] || []).filter((o) =>
+    (o.max === undefined || ing.qte <= o.max) && !ingredientPose(o.nom, contraintes));
+}
+
+// Retourne { ok, recette, substitutions }. `recette` est une copie dont les ingrédients problématiques sont
+// remplacés ; ok vaut false si un ingrédient n'a aucun remplacement possible.
+function adapterRecette(r, contraintes) {
+  const substitutions = [];
+  const ingredients = [];
+  for (const ing of r.ingredients) {
+    if (!ingredientPose(ing.nom, contraintes)) {
+      ingredients.push(ing);
+      continue;
+    }
+    const options = optionsSubstitution(ing, contraintes);
+    if (options.length === 0) return { ok: false, recette: r, substitutions: [] };
+    const o = options[0];
+    const vers = { nom: o.nom, qte: ing.qte * (o.ratio === undefined ? 1 : o.ratio), unite: o.unite || ing.unite };
+    ingredients.push(vers);
+    substitutions.push({ de: ing, vers, note: o.note || "", autres: options.slice(1).map((x) => x.nom) });
+  }
+  if (substitutions.length === 0) return { ok: true, recette: r, substitutions };
+
+  // Un même ingrédient peut apparaître deux fois après remplacement : on additionne.
+  const fusion = [];
+  for (const ing of ingredients) {
+    const existant = fusion.find((f) => f.nom === ing.nom && f.unite === ing.unite);
+    if (existant) existant.qte += ing.qte;
+    else fusion.push({ ...ing });
+  }
+  const adaptee = { ...r, ingredients: fusion, adaptee: true };
+  // Le nom ne doit pas promettre de la viande quand elle a été remplacée.
+  if (substitutions.some((s) => VIANDES.includes(s.de.nom))) adaptee.nom = `${r.nom} (version végétarienne)`;
+  adaptee.allergenes = allergenesDeRecette(adaptee);
+  adaptee.vegetarien = !fusion.some((i) => VIANDES.includes(i.nom));
+  return { ok: true, recette: adaptee, substitutions };
+}
+
+// Conseils d'une nutritionniste selon la composition du foyer et les alternatives retenues.
+function conseilsNutrition(membres, filtres, substitutions = []) {
+  const { allergenes, vegetarien } = contraintesFoyer(membres, filtres);
+  const conseils = [];
+  if (membres.some((m) => m.ageAns < 3)) {
+    conseils.push("Bébé (moins de 3 ans) : ni sel ni piment ajoutés, pas de miel avant 1 an, pas de morceaux durs ni de fruits à coque entiers (risque d'étouffement). Pour introduire les allergènes (œuf, arachide, gluten…), suivez les conseils de votre pédiatre.");
+  }
+  if (allergenes.has("lactose")) {
+    conseils.push("Sans lait : le calcium vient alors des légumes verts, des légumineuses et des eaux riches en calcium. Pour un enfant, ne remplacez pas le lait par une boisson végétale sans l'avis d'un pédiatre ou d'un diététicien : leur composition est très différente.");
+  }
+  if (allergenes.has("gluten")) {
+    conseils.push("Sans gluten : variez riz, quinoa, polenta, sarrasin et légumineuses pour garder des fibres. En cas de maladie cœliaque, évitez la contamination croisée (ustensiles, planches) et vérifiez les étiquettes, bouillons et sauces compris.");
+  }
+  if (allergenes.has("oeufs")) {
+    conseils.push("Sans œufs : légumineuses, volaille, poisson et produits laitiers (si tolérés) couvrent les protéines. La compote de pomme sans sucre remplace l'œuf comme liant dans les gâteaux.");
+  }
+  if (allergenes.has("poisson")) {
+    conseils.push("Sans poisson : pour les oméga-3, l'huile de colza aide ; demandez conseil à un professionnel si l'enfant n'en consomme jamais d'autre source.");
+  }
+  if (allergenes.has("fruits_a_coque") || allergenes.has("arachides")) {
+    conseils.push("Fruits à coque ou arachides : vérifiez les étiquettes (traces possibles). Les graines de tournesol et de courge sont de bonnes alternatives.");
+  }
+  if (allergenes.has("soja") || allergenes.has("sesame") || allergenes.has("celeri")) {
+    conseils.push("Soja, sésame, céleri : ils se cachent dans les bouillons, sauces et mélanges d'épices. Lisez toujours les étiquettes.");
+  }
+  if (filtres.vegetalien) {
+    conseils.push("Végétalien : la vitamine B12 doit être apportée (complément ou aliments enrichis). Chez l'enfant, un suivi par un médecin ou un diététicien est indispensable.");
+  } else if (vegetarien) {
+    conseils.push("Végétarien : associez légumineuses et céréales (riz et lentilles par exemple) pour de bonnes protéines, avec du citron ou du poivron pour mieux absorber le fer.");
+  }
+  if (substitutions.some((s) => s.vers.nom === "boisson de riz") && membres.some((m) => m.ageAns < 6)) {
+    conseils.push("Boisson de riz : à réserver à la cuisine pour les jeunes enfants, elle ne remplace pas le lait comme boisson principale.");
+  }
+  if (conseils.length) {
+    conseils.push("Ces conseils sont généraux et ne remplacent pas l'avis d'un médecin ou d'un diététicien. En cas d'allergie diagnostiquée, suivez les consignes de l'allergologue.");
+  }
+  return conseils;
+}
+
 // ---------- Plan ----------
 
 // Recettes compatibles avec les intolérances et les âges du foyer, puis avec les filtres choisis.
@@ -339,12 +440,19 @@ function recettesCompatibles(membres = etat.membres, filtres = {}) {
   const groupesFoyer = new Set(membres.map((m) => m.age));
   const type = filtres.type || "repas";
 
+  const contraintes = filtres.alternatives ? contraintesFoyer(membres, filtres) : null;
+
   return RECETTES.filter((r) => {
-    if (r.allergenes.some((a) => allergiesFoyer.has(a))) return false;
+    if (contraintes) {
+      if (!adapterRecette(r, contraintes).ok) return false; // les alternatives remplacent le tri strict
+    } else {
+      if (r.allergenes.some((a) => allergiesFoyer.has(a))) return false;
+      if (filtres.vegetalien && (!r.vegetarien || r.allergenes.includes("lactose") || r.allergenes.includes("oeufs"))) return false;
+    }
     if (![...groupesFoyer].every((g) => r.groupes.includes(g))) return false;
     if (type !== "tout" && (r.type || "repas") !== type) return false;
     if (filtres.cuisine && filtres.cuisine !== "toutes" && (r.cuisine || "monde") !== filtres.cuisine) return false;
-    if (filtres.vegetarien && !r.vegetarien) return false;
+    if (!contraintes && filtres.vegetarien && !r.vegetarien) return false;
     if (filtres.sansFour && r.four) return false;
     if (filtres.appareils && !recettePossible(r, filtres.appareils)) return false;
     if (filtres.tempsMax && r.prep + r.cuisson > filtres.tempsMax) return false;
@@ -448,6 +556,8 @@ function lireFiltres() {
     type: document.getElementById("filtre-type").value,
     cuisine: document.getElementById("filtre-cuisine").value,
     vegetarien: document.getElementById("filtre-vegetarien").checked,
+    vegetalien: document.getElementById("filtre-vegetalien").checked,
+    alternatives: document.getElementById("filtre-alternatives").checked,
     sansFour: document.getElementById("filtre-sans-four").checked,
     tempsMax: Number(document.getElementById("filtre-temps").value),
   };
@@ -462,6 +572,40 @@ function analyserRecette(recette, frigo) {
   }
   const score = disponibles.length / recette.ingredients.length;
   return { recette, disponibles, manquants, score };
+}
+
+// Recettes qui deviennent possibles grâce à des alternatives, proposées en complément du plan.
+function htmlIdees(idees) {
+  if (!idees.length) return "";
+  return `<section class="idees">
+    <h2>Idées avec alternatives</h2>
+    <p class="discret">Ces recettes deviennent possibles pour votre foyer en remplaçant quelques ingrédients.</p>
+    <ul class="liste">${idees.map((a) => `
+      <li>
+        <div>
+          <strong>${echapper(a.recette.nom)}</strong>
+          <div class="discret">${a.substitutions.map((s) => `${echapper(s.de.nom)} → ${echapper(s.vers.nom)}`).join(" · ")}</div>
+        </div>
+        <button type="button" class="petit" data-forcer="${echapper(a.recette.id)}">Ajouter</button>
+      </li>`).join("")}
+    </ul>
+  </section>`;
+}
+
+function htmlAlternatives(substitutions) {
+  if (!substitutions.length) return "";
+  const lignes = substitutions.map((s) => {
+    const avant = libelleArticle({ qte: s.de.qte, unite: s.de.unite });
+    const apres = libelleArticle({ qte: s.vers.qte, unite: s.vers.unite });
+    return `<li><strong>${echapper(s.de.nom)}</strong> (${echapper(avant)}) → <strong>${echapper(s.vers.nom)}</strong> (${echapper(apres)})
+      ${s.note ? `<br><span class="discret">${echapper(s.note)}</span>` : ""}
+      ${s.autres.length ? `<br><span class="discret">Autre choix : ${echapper(s.autres.join(", "))}</span>` : ""}</li>`;
+  }).join("");
+  return `<div class="alternatives">
+    <strong>🔄 Alternatives adaptées à votre foyer</strong>
+    <ul>${lignes}</ul>
+    <p class="discret">Dans les étapes, utilisez ces ingrédients à la place des originaux.</p>
+  </div>`;
 }
 
 function genererPlan() {
@@ -480,7 +624,7 @@ function genererPlan() {
       <p class="alerte">Aucune recette ne convient à tout le monde avec ces réglages.</p>
       ${pistes.length
         ? `<p>Ce qui bloque, par ordre d'efficacité :</p><ul>${pistes.map((p) =>
-            `<li>En retirant <strong>${echapper(p.reglage)}</strong> : ${p.nombre} recette${p.nombre > 1 ? "s" : ""} possible${p.nombre > 1 ? "s" : ""}</li>`).join("")}</ul>`
+            `<li>${echapper(p.verbe)} <strong>${echapper(p.reglage)}</strong> : ${p.nombre} recette${p.nombre > 1 ? "s" : ""} possible${p.nombre > 1 ? "s" : ""}</li>`).join("")}</ul>`
         : "<p>Retirer un seul réglage ne suffit pas : essayez d'en assouplir plusieurs à la fois.</p>"}
     </div>`;
     return;
@@ -491,12 +635,28 @@ function genererPlan() {
   const nbSessions = Number(document.getElementById("nb-sessions").value);
   const repasCouverts = Number(document.getElementById("repas-couverts").value);
 
-  // Tri : les recettes les mieux couvertes par le frigo d'abord.
-  const analyses = compatibles
-    .map((r) => analyserRecette(r, etat.frigo))
-    .sort((a, b) => b.score - a.score || a.manquants.length - b.manquants.length);
+  // Alternatives : un ingrédient problématique est remplacé plutôt que d'écarter la recette.
+  const contraintes = contraintesFoyer(etat.membres, filtres);
+  const sansAlternative = (r) => ({ ok: true, recette: r, substitutions: [] });
 
-  const choisies = analyses.slice(0, nbSessions);
+  // Tri : les recettes les mieux couvertes par le frigo d'abord, en préférant celles qui n'ont rien à remplacer.
+  const analyses = compatibles
+    .map((r) => {
+      const adaptation = filtres.alternatives ? adapterRecette(r, contraintes) : sansAlternative(r);
+      const analyse = analyserRecette(adaptation.recette, etat.frigo);
+      analyse.substitutions = adaptation.substitutions;
+      return analyse;
+    })
+    .sort((a, b) =>
+      (b.score - 0.1 * b.substitutions.length) - (a.score - 0.1 * a.substitutions.length) ||
+      a.manquants.length - b.manquants.length);
+
+  // Les recettes ajoutées à la main (idées avec alternatives) passent en premier.
+  const imposees = analyses.filter((a) => etat.forcees.has(a.recette.id)).slice(0, nbSessions);
+  const choisies = [...imposees, ...analyses.filter((a) => !imposees.includes(a))].slice(0, nbSessions);
+  const idees = filtres.alternatives
+    ? analyses.filter((a) => a.substitutions.length && !choisies.includes(a)).slice(0, 6)
+    : [];
   const liste = new Map(); // courses à faire
 
   const html = choisies.map((analyse) => {
@@ -538,11 +698,13 @@ function genererPlan() {
       `Préparation ${r.prep} min`,
       r.cuisson ? `Cuisson ${r.cuisson} min` : "Sans cuisson",
       r.four ? "Four" : "",
+      analyse.substitutions.length ? "Adaptée" : "",
     ].filter(Boolean).map((b) => `<span class="badge">${echapper(b)}</span>`).join("");
     return `
       <article class="recette-carte">
         <h3>${echapper(r.nom)}</h3>
         <div class="badges">${badges}</div>
+        ${htmlAlternatives(analyse.substitutions)}
         <div class="discret">Pour ${formaterQuantite(portionsNecessaires)} portions · couvre ${repasCouverts} repas · ${formaterQuantite(analyse.score * 100)} % des ingrédients déjà au frigo</div>
         <ul class="ingredients">${lignes}</ul>
         <ol>${etapes}</ol>
@@ -555,6 +717,7 @@ function genererPlan() {
   etat.coches = new Set(); // nouveau plan : on repart d'une liste vierge
   sauvegarderCoches();
   const exclues = RECETTES.length - compatibles.length;
+  const conseils = conseilsNutrition(etat.membres, filtres, choisies.flatMap((x) => x.substitutions));
 
   const session = planifierSession(choisies.map((x) => x.recette), etat.appareils);
   const deroule = session.lignes
@@ -569,8 +732,10 @@ function genererPlan() {
       <div class="tuile"><strong>${articles.length}</strong><span>article${articles.length > 1 ? "s" : ""} à acheter</span></div>
     </div>
     <p class="discret">Foyer : ${etat.membres.length} personne(s), équivalent ${formaterQuantite(facteurFoyer)} adulte(s). ${resumeAllergies(etat.membres) ? "Intolérances prises en compte : " + echapper(resumeAllergies(etat.membres)) + ". " : ""}${exclues > 0 ? exclues + " recette(s) écartée(s) (intolérances, âges, appareils ou filtres)." : ""}</p>
-    <h2>Mes recettes</h2>
+    ${conseils.length ? `<section class="conseils"><h2>Conseils de la nutritionniste</h2><ul>${conseils.map((c) => `<li>${echapper(c)}</li>`).join("")}</ul></section>` : ""}
+    <h2 id="mes-recettes">Mes recettes</h2>
     ${html}
+    ${htmlIdees(idees)}
     <h2>Déroulé de la session</h2>
     <p class="discret">Environ ${session.dureeTotale} min au total, dont ${session.presence} min de préparation à votre poste.</p>
     <ul class="liste deroule">${deroule}</ul>
@@ -658,6 +823,13 @@ function initCourses() {
     majProgresCourses();
   });
   zone.addEventListener("click", (e) => {
+    const idee = e.target.dataset && e.target.dataset.forcer;
+    if (idee) {
+      etat.forcees.add(idee);
+      genererPlan();
+      document.getElementById("mes-recettes").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     if (e.target.id === "btn-copier-courses") copierCourses();
     if (e.target.id === "btn-decocher") {
       etat.coches = new Set();
@@ -702,7 +874,10 @@ function init() {
   document.getElementById("frigo-basiques").addEventListener("click", cocherBasiques);
   document.getElementById("frigo-vider").addEventListener("click", toutEffacerFrigo);
   document.getElementById("form-ingredient").addEventListener("submit", ajouterIngredient);
-  document.getElementById("btn-generer").addEventListener("click", genererPlan);
+  document.getElementById("btn-generer").addEventListener("click", () => {
+    etat.forcees = new Set(); // un nouveau plan repart de zéro
+    genererPlan();
+  });
 
   document.getElementById("liste-frigo").addEventListener("click", (e) => {
     const index = e.target.dataset.supprimerIngredient;

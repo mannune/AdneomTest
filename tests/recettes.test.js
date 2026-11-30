@@ -11,7 +11,7 @@ for (const f of ["recipes.js", "foyer.js", "app.js"]) {
   vm.runInContext(fs.readFileSync(path.join(dossier, f), "utf8"), contexte, { filename: f });
 }
 const L = vm.runInContext(
-  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, RAYONS, rayonDe, quantiteLisible, libelleArticle, grouperCourses, texteCourses, diagnostiquerAucune, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
+  "({ RECETTES, ALLERGENES, GROUPES, CUISINES, GARDE_MANGER, BASIQUES, normaliser, INGREDIENTS, SUBSTITUTIONS, VIANDES, contraintesFoyer, adapterRecette, optionsSubstitution, conseilsNutrition, RAYONS, rayonDe, quantiteLisible, libelleArticle, grouperCourses, texteCourses, diagnostiquerAucune, allergenesDeRecette, recettesCompatibles, recettePossible, ressourceCuisson, dureeCuisson, planifierSession, conseilsAppareils, APPAREILS, groupeAge, membresDepuisFoyer, resumeAllergies, foyerDepuisAnciensMembres, foyerValide, formaterQuantite, estDisponible, analyserRecette })",
   contexte
 );
 
@@ -320,7 +320,8 @@ test("tout ingrédient de recette figure au catalogue, qui ne contient pas d'all
   for (const [nom, allergenes] of Object.entries(L.INGREDIENTS)) {
     for (const a of allergenes) assert.ok(a in L.ALLERGENES, `${nom} : allergène inconnu ${a}`);
   }
-  const inutiles = Object.keys(L.INGREDIENTS).filter((n) => !noms.has(n));
+  const substituts = new Set(Object.values(L.SUBSTITUTIONS).flatMap((liste) => liste.map((o) => o.nom)));
+  const inutiles = Object.keys(L.INGREDIENTS).filter((n) => !noms.has(n) && !substituts.has(n));
   assert.strictEqual(inutiles.length, 0, `ingrédients du catalogue jamais utilisés : ${inutiles.join(", ")}`);
 });
 
@@ -442,4 +443,116 @@ test("la base couvre les petits-déjeuners, goûters et chaque cuisine pour tous
     const n = L.recettesCompatibles([{ age: "adulte", allergies: [allergene] }, { age: "bebe", allergies: [] }]).length;
     assert.ok(n >= 25, `${allergene} + bébé : ${n} recettes`);
   }
+});
+
+test("le drapeau végétarien correspond exactement à l'absence de viande et de poisson", () => {
+  for (const r of L.RECETTES) {
+    const contientViande = r.ingredients.some((i) => L.VIANDES.includes(i.nom));
+    assert.strictEqual(r.vegetarien, !contientViande, r.id);
+  }
+  for (const nom of L.VIANDES) assert.ok(nom in L.INGREDIENTS, nom);
+});
+
+test("chaque substitution est complète, sûre et connue du catalogue", () => {
+  for (const [nom, options] of Object.entries(L.SUBSTITUTIONS)) {
+    assert.ok(nom in L.INGREDIENTS, `substitution pour un ingrédient inconnu : ${nom}`);
+    assert.ok(options.length >= 1, nom);
+    for (const o of options) {
+      assert.ok(o.nom in L.INGREDIENTS, `${nom} : substitut inconnu « ${o.nom} »`);
+      assert.notStrictEqual(o.nom, nom, `${nom} : se remplace lui-même`);
+      assert.ok(o.ratio === undefined || o.ratio > 0, `${nom} : ratio invalide`);
+    }
+    // La première option doit lever au moins un des problèmes de l'ingrédient d'origine.
+    const problemes = L.INGREDIENTS[nom];
+    const meat = L.VIANDES.includes(nom);
+    assert.ok(problemes.length > 0 || meat, `${nom} n'a ni allergène ni viande : substitution inutile`);
+    if (problemes.length) {
+      assert.ok(options.some((o) => problemes.some((a) => !L.INGREDIENTS[o.nom].includes(a))), `${nom} : aucun substitut qui lève un de ses allergènes`);
+    }
+  }
+});
+
+test("une recette adaptée ne contient jamais l'allergène du foyer ni de viande si végétarien", () => {
+  const A = Object.keys(L.ALLERGENES);
+  const combinaisons = [...A.map((a) => [a]), ["gluten", "lactose"], ["gluten", "lactose", "oeufs"], ["lactose", "soja"],
+    ["gluten", "sesame"], ["celeri", "fruits_a_coque"], ["poisson", "crustaces", "arachides"]];
+  let adaptees = 0;
+  for (const allergenes of combinaisons) {
+    for (const vegetarien of [false, true]) {
+      const c = L.contraintesFoyer([{ allergies: allergenes }], { vegetarien });
+      for (const r of L.RECETTES) {
+        const res = L.adapterRecette(r, c);
+        if (!res.ok) continue;
+        if (res.substitutions.length) adaptees++;
+        for (const a of allergenes) assert.ok(!res.recette.allergenes.includes(a), `${r.id} adaptée contient ${a} (${allergenes})`);
+        if (vegetarien) assert.ok(res.recette.ingredients.every((i) => !L.VIANDES.includes(i.nom)), `${r.id} adaptée garde de la viande`);
+        for (const i of res.recette.ingredients) assert.ok(i.qte > 0 && i.nom in L.INGREDIENTS, `${r.id} : ingrédient invalide ${i.nom}`);
+        // L'original n'est jamais modifié.
+        assert.ok(!r.adaptee);
+      }
+    }
+  }
+  assert.ok(adaptees > 300, `trop peu de recettes adaptées : ${adaptees}`);
+});
+
+test("les alternatives donnent beaucoup plus de choix sans rien écarter de dangereux", () => {
+  const membres = [{ nom: "Léa", age: "adulte", allergies: ["gluten"] }, { nom: "Tom", age: "bebe", allergies: ["lactose", "oeufs"] }];
+  const strict = L.recettesCompatibles(membres, { type: "tout" });
+  const avec = L.recettesCompatibles(membres, { type: "tout", alternatives: true });
+  assert.ok(avec.length > strict.length + 20, `${strict.length} -> ${avec.length}`);
+  for (const r of strict) assert.ok(avec.includes(r), "une recette sûre a disparu avec les alternatives");
+  // Allergie au poisson : le saumon, le cabillaud et le colin n'ont pas de remplaçant, ces recettes restent écartées.
+  const foyerPoisson = [{ age: "adulte", allergies: ["poisson"] }];
+  const poisson = L.recettesCompatibles(foyerPoisson, { type: "tout", alternatives: true });
+  const c = L.contraintesFoyer(foyerPoisson);
+  for (const r of poisson) assert.ok(!L.adapterRecette(r, c).recette.allergenes.includes("poisson"), r.id);
+  assert.ok(!poisson.some((r) => r.id === "saumon-four-legumes" || r.id === "colin-riz-brocolis"));
+});
+
+test("les œufs ne sont remplaçables qu'en liant, pas dans une omelette", () => {
+  const c = L.contraintesFoyer([{ allergies: ["oeufs"] }]);
+  assert.ok(!L.adapterRecette(L.RECETTES.find((r) => r.id === "tortilla-pommes-de-terre"), c).ok);
+  assert.ok(!L.adapterRecette(L.RECETTES.find((r) => r.id === "omelette-courgettes"), c).ok);
+  const boulettes = L.adapterRecette(L.RECETTES.find((r) => r.id === "boulettes-poulet-courgette"), L.contraintesFoyer([{ allergies: ["oeufs", "gluten"] }]));
+  assert.ok(boulettes.ok);
+  assert.ok(boulettes.recette.ingredients.some((i) => i.nom === "compote de pomme" && i.qte === 60 && i.unite === "g"));
+  assert.ok(boulettes.recette.ingredients.some((i) => i.nom === "chapelure sans gluten"));
+});
+
+test("un substitut qui contient un allergène du foyer est ignoré", () => {
+  // Soja + lactose : le tofu ne peut pas remplacer la mozzarella, la recette est donc écartée.
+  const pizza = L.RECETTES.find((r) => r.id === "pizza-maison");
+  assert.ok(!L.adapterRecette(pizza, L.contraintesFoyer([{ allergies: ["lactose", "soja"] }])).ok);
+  assert.ok(L.adapterRecette(pizza, L.contraintesFoyer([{ allergies: ["lactose"] }])).ok);
+  // La boisson d'avoine n'existe pas : le lait devient boisson de riz, puis lait de coco en second choix.
+  const opts = L.optionsSubstitution({ nom: "lait", qte: 50, unite: "cl" }, L.contraintesFoyer([{ allergies: ["lactose"] }]));
+  assert.strictEqual(opts[0].nom, "boisson de riz");
+});
+
+test("végétarien : la viande est remplacée par des légumineuses, végétalien : plus de lait ni d'œufs", () => {
+  const chili = L.RECETTES.find((r) => r.id === "chili-poulet");
+  const veg = L.adapterRecette(chili, L.contraintesFoyer([{ allergies: [] }], { vegetarien: true }));
+  assert.ok(veg.ok && veg.recette.vegetarien);
+  assert.strictEqual(veg.recette.nom, "Chili de poulet aux haricots rouges (version végétarienne)");
+  assert.strictEqual(chili.nom, "Chili de poulet aux haricots rouges", "l'original ne change pas");
+  assert.ok(veg.recette.ingredients.some((i) => i.nom === "pois chiches en conserve"));
+  const gratin = L.RECETTES.find((r) => r.id === "gratin-courgettes-riz");
+  const vegan = L.adapterRecette(gratin, L.contraintesFoyer([{ allergies: [] }], { vegetalien: true }));
+  assert.ok(vegan.ok);
+  assert.ok(!vegan.recette.allergenes.includes("lactose") && !vegan.recette.allergenes.includes("oeufs"));
+  // Le mode strict végétalien écarte ce gratin.
+  assert.ok(!L.recettesCompatibles([{ age: "adulte", allergies: [] }], { type: "tout", vegetalien: true }).includes(gratin));
+});
+
+test("les conseils de nutrition suivent la composition du foyer", () => {
+  const tips = (membres, filtres = {}, subs = []) => L.conseilsNutrition(membres, filtres, subs).join(" | ");
+  assert.strictEqual(L.conseilsNutrition([{ ageAns: 30, allergies: [] }], {}).length, 0);
+  assert.match(tips([{ ageAns: 1, allergies: [] }]), /Bébé.*miel.*pédiatre/);
+  assert.match(tips([{ ageAns: 8, allergies: ["lactose"] }]), /calcium.*pédiatre/);
+  assert.match(tips([{ ageAns: 30, allergies: ["gluten"] }]), /cœliaque/);
+  assert.match(tips([{ ageAns: 30, allergies: [] }], { vegetarien: true }), /légumineuses et céréales/);
+  assert.match(tips([{ ageAns: 8, allergies: [] }], { vegetalien: true }), /B12/);
+  assert.match(tips([{ ageAns: 4, allergies: ["lactose"] }], {}, [{ vers: { nom: "boisson de riz" } }]), /Boisson de riz/);
+  // Une mention de prudence accompagne toujours les conseils.
+  assert.match(tips([{ ageAns: 30, allergies: ["gluten"] }]), /avis d'un médecin/);
 });

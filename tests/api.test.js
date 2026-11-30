@@ -4,9 +4,10 @@ const assert = require("node:assert");
 const { creerServeur, USTENSILES, EntreeSchema, ResultatSchema, construireMessage, MODELE } = require("../server.js");
 
 const resultatType = {
-  recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours", adaptations: "" }],
+  recettes: [{ nom: "Soupe", portions: 8, temps_total_min: 30, ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire."], conservation: "3 jours", adaptations: "", alternatives: [{ ingredient: "lait", remplacement: "boisson de riz", raison: "sans lait de vache" }] }],
   courses: [{ rayon: "Fruits et légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }],
   deroule: [{ minute: 0, action: "Éplucher", recette: "Soupe", appareil: "" }],
+  conseils_nutrition: ["Variez les légumes."],
 };
 const entreeValide = {
   foyer: {
@@ -168,4 +169,22 @@ test("la consigne impose de respecter l'intolérance de chaque membre et d'adapt
   assert.match(src, /convenir à TOUS les membres du foyer/);
   assert.match(src, /adaptations/);
   assert.match(src, /bébé de moins de 3 ans/);
+});
+
+test("la consigne fait de l'IA un chef nutritionniste qui propose des alternatives sûres", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(src, /chef cuisinier et nutritionniste/);
+  assert.match(src, /Un remplacement ne doit JAMAIS contenir un allergène/);
+  assert.match(src, /conseils_nutrition/);
+  assert.match(src, /jamais de miel avant 1 an/);
+  assert.match(src, /boisson végétale/);
+});
+
+test("le résultat exige les alternatives et les conseils de nutrition", () => {
+  const sans = JSON.parse(JSON.stringify(resultatType));
+  delete sans.conseils_nutrition;
+  assert.ok(!ResultatSchema.safeParse(sans).success);
+  const sansAlt = JSON.parse(JSON.stringify(resultatType));
+  delete sansAlt.recettes[0].alternatives;
+  assert.ok(!ResultatSchema.safeParse(sansAlt).success);
 });

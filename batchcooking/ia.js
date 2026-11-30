@@ -60,10 +60,28 @@ function liste(tag, lignes) {
 }
 
 function afficherRecettes(zone) {
+  const conseils = resultat.conseils_nutrition || [];
+  if (conseils.length) {
+    zone.append(el("section", { classe: "conseils" }, [
+      el("h3", { texte: "Conseils de la nutritionniste" }),
+      liste("ul", conseils),
+    ]));
+  }
   for (const r of resultat.recettes) {
+    const alternatives = r.alternatives || [];
     zone.append(el("div", { classe: "recette" }, [
       el("h3", { texte: r.nom }),
       el("p", { classe: "discret", texte: `${r.portions} portions · ${r.temps_total_min} min` }),
+      ...(alternatives.length ? [el("div", { classe: "alternatives" }, [
+        el("strong", { texte: "🔄 Alternatives adaptées à votre foyer" }),
+        el("ul", {}, alternatives.map((a) => el("li", {}, [
+          el("strong", { texte: a.ingredient }),
+          document.createTextNode(" → "),
+          el("strong", { texte: a.remplacement }),
+          el("br"),
+          el("span", { classe: "discret", texte: a.raison }),
+        ]))),
+      ])] : []),
       el("h4", { texte: "Ingrédients" }),
       liste("ul", r.ingredients.map((i) => `${i.quantite} ${i.nom}`.trim())),
       el("h4", { texte: "Préparation" }),
@@ -184,10 +202,16 @@ function afficherResultat() {
 function texteOnglet() {
   if (!resultat) return "";
   if (onglet === "recettes") {
-    return resultat.recettes.map((r) =>
+    const conseils = (resultat.conseils_nutrition || []).length
+      ? "Conseils de la nutritionniste :\n" + resultat.conseils_nutrition.map((c) => `- ${c}`).join("\n") + "\n\n"
+      : "";
+    return conseils + resultat.recettes.map((r) =>
       [
         r.nom,
         `${r.portions} portions · ${r.temps_total_min} min`,
+        ...((r.alternatives || []).length
+          ? ["Alternatives :", ...r.alternatives.map((a) => `- ${a.ingredient} -> ${a.remplacement} (${a.raison})`)]
+          : []),
         "Ingrédients :",
         ...r.ingredients.map((i) => `- ${i.quantite} ${i.nom}`.trim()),
         "Préparation :",

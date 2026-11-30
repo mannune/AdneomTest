@@ -130,6 +130,14 @@
     label.article input:checked ~ .nom, label.article input:checked ~ .qte { text-decoration: line-through; opacity: 0.5; }
     .vide-plan ul { padding-left: 20px; }
     #resultat-plan h2 { margin-top: 22px; }
+    label.large { grid-column: 1 / -1; }
+    .alternatives { background: var(--accent-doux); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 0.92rem; }
+    .alternatives ul { margin: 6px 0; padding-left: 18px; }
+    .alternatives li { margin-bottom: 6px; }
+    .idees { margin-top: 12px; }
+    .conseils { background: var(--fond); border: 1px solid var(--bord); border-left: 4px solid var(--vert); border-radius: 10px; padding: 4px 14px 10px; margin: 12px 0; }
+    .conseils ul { padding-left: 18px; margin: 6px 0; }
+    .conseils li { margin-bottom: 8px; font-size: 0.92rem; }
     .ok { color: var(--vert); }
     .alerte { color: var(--accent); font-weight: 600; }
     .vide { color: var(--gris); font-style: italic; }
@@ -232,6 +240,8 @@
       <div class="checks" style="margin-top:8px">
         <label><input type="checkbox" id="filtre-vegetarien"> Végétarien</label>
         <label><input type="checkbox" id="filtre-sans-four"> Sans four</label>
+        <label><input type="checkbox" id="filtre-vegetalien"> Végétalien</label>
+        <label class="large"><input type="checkbox" id="filtre-alternatives" checked> Proposer des alternatives (remplacer un ingrédient plutôt qu'écarter la recette)</label>
       </div>
       <button class="principal" id="btn-generer">Générer le plan</button>
       <div id="resultat-plan"></div>

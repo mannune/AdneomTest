@@ -87,6 +87,12 @@ const INGREDIENTS = {
   // Ajouts
   "brocoli": [], "haricots verts": [], "banane": [], "filet de colin": ["poisson"], "quinoa": [], "polenta": [],
   "ricotta": ["lactose"], "vermicelles": ["gluten"], "levure chimique": [],
+  // Substituts proposés en cas d'allergie ou de préférence (voir SUBSTITUTIONS)
+  "boisson de riz": [], "yaourt de coco": [], "levure maltée": [], "pâtes de riz": [], "vermicelles de riz": [],
+  "nouilles de riz": [], "farine de riz": [], "flocons de quinoa": [], "chapelure sans gluten": [],
+  "pain sans gluten": [], "feuilles de riz": [], "pâte à tarte sans gluten": ["lactose"],
+  "feuilles de lasagne sans gluten": [], "compote de pomme": [], "jus de citron": [], "bouillon sans céleri": [],
+  "graines de tournesol": [],
 };
 
 // Rayons du supermarché, dans l'ordre où l'on parcourt un magasin. Sert à classer la liste de courses.
@@ -99,16 +105,16 @@ const RAYONS = {
     "boeuf haché", "boeuf à braiser", "boeuf à bouillir", "merguez", "pavé de saumon", "filet de cabillaud",
     "filet de colin", "crevettes décortiquées"] },
   "Crémerie et œufs": { icone: "🥚", ingredients: ["oeufs", "lait", "beurre", "crème fraîche", "fromage frais",
-    "fromage râpé", "parmesan", "mozzarella", "feta", "ricotta", "yaourt nature", "tofu ferme"] },
+    "fromage râpé", "parmesan", "mozzarella", "feta", "ricotta", "yaourt nature", "tofu ferme", "yaourt de coco"] },
   "Boulangerie et pâtes fraîches": { icone: "🥖", ingredients: ["pain", "pain pita", "feuilles de brick", "pâte brisée",
-    "gnocchis"] },
+    "gnocchis", "pain sans gluten", "pâte à tarte sans gluten"] },
   "Épicerie": { icone: "🥫", ingredients: ["riz", "riz rond", "pâtes", "petites pâtes", "semoule", "boulgour", "quinoa",
     "polenta", "farine", "flocons d'avoine", "nouilles", "vermicelles", "feuilles de lasagne", "chapelure",
     "lentilles corail", "lentilles vertes", "pois chiches en conserve", "haricots rouges en conserve",
-    "haricots blancs en conserve", "tomates concassées", "maïs", "olives noires", "thon en conserve"] },
+    "haricots blancs en conserve", "tomates concassées", "maïs", "olives noires", "thon en conserve", "boisson de riz", "pâtes de riz", "vermicelles de riz", "nouilles de riz", "farine de riz", "flocons de quinoa", "chapelure sans gluten", "feuilles de riz", "feuilles de lasagne sans gluten", "compote de pomme", "graines de tournesol"] },
   "Huiles, condiments et sucré": { icone: "🫒", ingredients: ["huile d'olive", "huile de sésame", "tahini", "sauce soja",
     "bouillon de légumes", "bouillon de boeuf", "lait de coco", "noix de coco râpée", "amandes en poudre",
-    "pignons de pin", "cacao non sucré", "sucre", "dattes", "levure de boulanger", "levure chimique"] },
+    "pignons de pin", "cacao non sucré", "sucre", "dattes", "levure de boulanger", "levure chimique", "levure maltée", "jus de citron", "bouillon sans céleri"] },
   "Épices et herbes": { icone: "🌿", ingredients: ["cannelle", "cumin", "curcuma", "curry doux", "paprika", "ras el hanout",
     "harissa", "herbes de Provence"] },
 };
@@ -119,6 +125,75 @@ function rayonDe(nomIngredient) {
   }
   return "Autres";
 }
+
+// Viandes et poissons (pour la préférence « végétarien »). Un test vérifie que le drapeau `vegetarien`
+// de chaque recette correspond bien à l'absence de ces ingrédients.
+const VIANDES = ["blanc de poulet", "cuisses de poulet", "escalope de dinde", "boeuf haché", "boeuf à braiser",
+  "boeuf à bouillir", "merguez", "pavé de saumon", "filet de cabillaud", "filet de colin", "thon en conserve",
+  "crevettes décortiquées"];
+
+// Alternatives proposées quand un ingrédient pose problème (allergie d'un membre ou préférence végétarienne).
+// Pour chaque ingrédient, une liste ordonnée : { nom, ratio (quantité ×), unite (si elle change), max (quantité
+// maximale de la recette pour que la substitution reste réaliste), note }.
+// Un substitut qui contiendrait lui-même un allergène du foyer est ignoré automatiquement.
+const SUBSTITUTIONS = {
+  // Sans lactose
+  "lait": [
+    { nom: "boisson de riz", note: "à vérifier sur l'étiquette ; pour la cuisine seulement" },
+    { nom: "lait de coco", ratio: 0.5, note: "plus gras : moitié moins, complété d'eau" },
+  ],
+  "beurre": [{ nom: "huile d'olive", ratio: 0.053, unite: "c. à soupe", note: "environ 20 % de moins qu'avec du beurre" }],
+  "crème fraîche": [{ nom: "lait de coco", note: "version coco, plus parfumée" }],
+  "fromage frais": [{ nom: "lait de coco", ratio: 0.15, unite: "cl", note: "pour la onctuosité" }],
+  "fromage râpé": [{ nom: "levure maltée", ratio: 0.3, note: "saveur fromagée à saupoudrer ; le gratin sera moins doré" }],
+  "parmesan": [{ nom: "levure maltée", ratio: 0.5, note: "saveur fromagée" }],
+  "mozzarella": [{ nom: "tofu ferme", note: "émietté et assaisonné" }],
+  "feta": [{ nom: "tofu ferme", note: "mariné au citron et à l'huile" }],
+  "ricotta": [{ nom: "tofu ferme", note: "écrasé avec citron et huile d'olive" }],
+  "yaourt nature": [{ nom: "yaourt de coco", note: "nature, sans sucre" }],
+  // Sans gluten
+  "pâtes": [{ nom: "pâtes de riz" }],
+  "petites pâtes": [{ nom: "pâtes de riz", note: "choisir un petit format" }],
+  "vermicelles": [{ nom: "vermicelles de riz" }],
+  "nouilles": [{ nom: "nouilles de riz" }],
+  "semoule": [{ nom: "polenta", note: "cuire selon le paquet" }, { nom: "riz" }],
+  "boulgour": [{ nom: "quinoa" }, { nom: "riz" }],
+  "farine": [{ nom: "farine de riz", note: "les préparations sont un peu plus friables" }],
+  "flocons d'avoine": [{ nom: "flocons de quinoa", note: "des flocons d'avoine certifiés sans gluten conviennent aussi" }],
+  "chapelure": [{ nom: "chapelure sans gluten" }],
+  "pain": [{ nom: "pain sans gluten" }],
+  "pain pita": [{ nom: "pain sans gluten" }],
+  "feuilles de brick": [{ nom: "feuilles de riz", note: "galettes de riz, à humidifier avant de les garnir" }],
+  "pâte brisée": [{ nom: "pâte à tarte sans gluten", note: "vérifier l'étiquette (certaines contiennent du lait)" }],
+  "feuilles de lasagne": [{ nom: "feuilles de lasagne sans gluten" }],
+  // Sans œufs (en liant seulement : pas pour les omelettes)
+  "oeufs": [{ nom: "compote de pomme", ratio: 60, unite: "g", max: 2, note: "60 g de compote sans sucre ajouté remplacent 1 œuf (liant)" }],
+  // Sans soja
+  "sauce soja": [{ nom: "jus de citron", note: "citron et une pincée de sel : version sans soja" }],
+  "tofu ferme": [{ nom: "pois chiches en conserve", ratio: 0.004, unite: "boîtes" }],
+  // Sans sésame
+  "tahini": [{ nom: "huile d'olive", note: "sans sésame : le houmous sera plus léger" }],
+  "huile de sésame": [{ nom: "huile d'olive" }],
+  // Sans céleri
+  "bouillon de légumes": [{ nom: "bouillon sans céleri", note: "vérifier l'étiquette" }],
+  "bouillon de boeuf": [{ nom: "bouillon sans céleri", note: "vérifier l'étiquette" }],
+  "céleri branche": [{ nom: "carotte", note: "à la place du céleri" }],
+  // Sans fruits à coque
+  "amandes en poudre": [{ nom: "graines de tournesol", note: "moulues finement" }],
+  "pignons de pin": [{ nom: "graines de tournesol" }],
+  // Végétarien
+  "blanc de poulet": [
+    { nom: "pois chiches en conserve", ratio: 0.004, unite: "boîtes" },
+    { nom: "tofu ferme", note: "mariné avant la cuisson" },
+  ],
+  "cuisses de poulet": [{ nom: "pois chiches en conserve", ratio: 0.6, unite: "boîtes" }],
+  "escalope de dinde": [{ nom: "pois chiches en conserve", ratio: 0.004, unite: "boîtes" }],
+  "boeuf haché": [{ nom: "lentilles vertes", ratio: 0.5, note: "cuites d'abord, elles remplacent la viande hachée" }],
+  "boeuf à braiser": [{ nom: "pois chiches en conserve", ratio: 0.004, unite: "boîtes" }],
+  "boeuf à bouillir": [{ nom: "pois chiches en conserve", ratio: 0.004, unite: "boîtes" }],
+  "merguez": [{ nom: "pois chiches en conserve", ratio: 0.005, unite: "boîtes", note: "avec une pincée de harissa si vous aimez" }],
+  "thon en conserve": [{ nom: "pois chiches en conserve", note: "écrasés grossièrement" }],
+};
 
 // Allergènes d'une recette : réunion de ceux de ses ingrédients. Un ingrédient absent du catalogue
 // est traité comme dangereux (tous les allergènes) : la recette est alors écartée pour tout foyer concerné.
