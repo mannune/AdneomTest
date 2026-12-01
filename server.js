@@ -8,6 +8,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { z } = require("zod");
+const { MAX_CORRECTIONS, normaliser, verifierPlan, texteCorrection, resumeControle } = require("./securite.js");
 
 const RACINE = path.join(__dirname, "batchcooking");
 const MODELE = "claude-sonnet-5-5";
@@ -180,16 +181,23 @@ Génère le plan de batch cooking.`;
 
 let client = null;
 
-async function genererAvecClaude(entree) {
+// `correction` : { precedent, problemes } quand le contrôle de sécurité a refusé la réponse précédente.
+async function genererAvecClaude(entree, correction = null) {
   const Anthropic = require("@anthropic-ai/sdk");
   const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
   client = client || new Anthropic();
+
+  const messages = [{ role: "user", content: construireMessage(entree) }];
+  if (correction) {
+    messages.push({ role: "assistant", content: JSON.stringify(correction.precedent) });
+    messages.push({ role: "user", content: texteCorrection(correction.problemes) });
+  }
 
   const reponse = await client.messages.parse({
     model: MODELE,
     max_tokens: 16000,
     system: CONSIGNE_SYSTEME,
-    messages: [{ role: "user", content: construireMessage(entree) }],
+    messages,
     output_config: { effort: "medium", format: zodOutputFormat(ResultatSchema) },
   });
 
@@ -202,9 +210,30 @@ async function genererAvecClaude(entree) {
   return reponse.parsed_output;
 }
 
+// Contrôle de sécurité : le plan est relu par des règles déterministes (securite.js) avant d'être renvoyé.
+// En cas de problème, l'IA est invitée à corriger (jusqu'à MAX_CORRECTIONS fois) ; sinon le plan est refusé.
+// Le plan fautif n'est jamais renvoyé à l'utilisateur.
+async function genererSecurise(entree, appeler) {
+  let correction = null;
+  for (let corrections = 0; ; corrections++) {
+    const resultat = await appeler(entree, correction);
+    const verification = verifierPlan(resultat, entree);
+    if (verification.ok) return { ...resultat, controle: resumeControle(resultat, corrections) };
+
+    // Journal sans donnée personnelle : seulement le nombre et le type de problèmes.
+    console.warn(`Contrôle de sécurité : ${verification.problemes.length} problème(s) (${[...new Set(verification.problemes.map((p) => p.motif))].join(", ")}), essai ${corrections + 1}`);
+    if (corrections >= MAX_CORRECTIONS) {
+      throw new ErreurService(422, "Le plan proposé ne respectait pas toutes les intolérances du foyer, même après correction automatique. Réessayez : par sécurité, il n'est pas affiché.");
+    }
+    correction = { precedent: resultat, problemes: verification.problemes };
+  }
+}
+
 // Réponse fictive pour tester l'interface sans clé API (MOCK_IA=1).
 async function genererFictif(entree) {
   await new Promise((r) => setTimeout(r, 400));
+  const sansViande = /vegetarien|vegetalien/.test(normaliser(entree.regime));
+  const proteine = sansViande ? "pois chiches en conserve" : "blanc de poulet";
   return {
     recettes: [
       {
@@ -220,25 +249,25 @@ async function genererFictif(entree) {
         conservation: "3 jours au frigo, 3 mois au congélateur.",
       },
       {
-        nom: "Riz et poulet aux légumes (exemple)",
+        nom: sansViande ? "Riz et pois chiches aux légumes (exemple)" : "Riz et poulet aux légumes (exemple)",
         difficulte: entree.difficulte_max === "facile" ? "facile" : "moyen",
         portions: Math.round(decrireFoyer(entree.foyer).facteur * 4),
         adaptations: "",
         alternatives: [],
         temps_total_min: 40,
-        ingredients: [{ nom: "riz", quantite: "400 g" }, { nom: "blanc de poulet", quantite: "600 g" }],
-        etapes: ["Cuire le riz.", "Dorer le poulet, ajouter les légumes."],
+        ingredients: [{ nom: "riz", quantite: "400 g" }, { nom: proteine, quantite: sansViande ? "3 boîtes" : "600 g" }],
+        etapes: ["Cuire le riz.", sansViande ? "Réchauffer les pois chiches, ajouter les légumes." : "Dorer le poulet, ajouter les légumes."],
         conservation: "3 jours au frigo, 3 mois au congélateur.",
       },
     ],
     courses: [
       { rayon: "Fruits et légumes", articles: [{ nom: "carottes", quantite: "1 kg" }, { nom: "oignon", quantite: "2" }] },
-      { rayon: "Boucherie et poissonnerie", articles: [{ nom: "blanc de poulet", quantite: "600 g" }] },
-      { rayon: "Épicerie", articles: [{ nom: "riz", quantite: "400 g" }] },
+      ...(sansViande ? [] : [{ rayon: "Boucherie et poissonnerie", articles: [{ nom: "blanc de poulet", quantite: "600 g" }] }]),
+      { rayon: "Épicerie", articles: [{ nom: "riz", quantite: "400 g" }, ...(sansViande ? [{ nom: "pois chiches en conserve", quantite: "3 boîtes" }] : [])] },
     ],
     deroule: [
       { minute: 0, action: "Éplucher les carottes et l'oignon", recette: "Soupe de carottes", appareil: "" },
-      { minute: 10, action: "Lancer la cuisson du riz", recette: "Riz et poulet", appareil: entree.ustensiles.includes("cuiseur_riz") ? "cuiseur à riz" : "plaques de cuisson" },
+      { minute: 10, action: "Lancer la cuisson du riz", recette: sansViande ? "Riz et pois chiches" : "Riz et poulet", appareil: entree.ustensiles.includes("cuiseur_riz") ? "cuiseur à riz" : "plaques de cuisson" },
       { minute: 20, action: "Mixer la soupe", recette: "Soupe de carottes", appareil: entree.ustensiles.includes("mixeur") ? "mixeur" : "" },
     ],
     conseils_nutrition: [
@@ -366,7 +395,8 @@ function servirStatique(req, res) {
   });
 }
 
-function creerServeur(generer = process.env.MOCK_IA ? genererFictif : genererAvecClaude) {
+function creerServeur(appeler = process.env.MOCK_IA ? genererFictif : genererAvecClaude) {
+  const generer = (entree) => genererSecurise(entree, appeler);
   return http.createServer((req, res) => {
     const chemin = (req.url || "").split("?")[0];
     if (chemin === "/api/generate") {
@@ -384,7 +414,12 @@ function creerServeur(generer = process.env.MOCK_IA ? genererFictif : genererAve
   });
 }
 
-module.exports = { creerServeur, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+// Permet aux tests de remplacer le client Anthropic par un faux (aucun appel réseau).
+function definirClient(c) {
+  client = c;
+}
+
+module.exports = { creerServeur, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;

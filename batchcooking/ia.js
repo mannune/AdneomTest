@@ -59,7 +59,20 @@ function liste(tag, lignes) {
   return el(tag, {}, lignes.map((l) => el("li", { texte: l })));
 }
 
+// Résumé du contrôle de sécurité fait par le serveur (absent des anciens résultats enregistrés).
+function bandeauControle(controle) {
+  const corrige = controle.corrections > 0
+    ? ` Le plan a été corrigé automatiquement ${controle.corrections} fois avant d'être affiché.` : "";
+  return el("p", { classe: "controle" }, [
+    el("strong", { texte: "🛡 Contrôle de sécurité effectué. " }),
+    document.createTextNode(
+      `${controle.recettes_verifiees} recette${controle.recettes_verifiees > 1 ? "s" : ""} et ${controle.articles_verifies} article${controle.articles_verifies > 1 ? "s" : ""} relus : aucun allergène du foyer détecté.${corrige} ` +
+      "Ce contrôle automatique ne remplace pas la lecture des étiquettes."),
+  ]);
+}
+
 function afficherRecettes(zone) {
+  if (resultat.controle && resultat.controle.effectue) zone.append(bandeauControle(resultat.controle));
   const conseils = resultat.conseils_nutrition || [];
   if (conseils.length) {
     zone.append(el("section", { classe: "conseils" }, [

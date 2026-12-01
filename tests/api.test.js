@@ -36,7 +36,10 @@ test("une demande valide renvoie le résultat du générateur", async () => {
   await avecServeur(async (e) => { recu = e; return resultatType; }, async (base) => {
     const r = await post(base, entreeValide);
     assert.strictEqual(r.status, 200);
-    assert.deepStrictEqual(await r.json(), resultatType);
+    const corps = await r.json();
+    const { controle, ...sansControle } = corps;
+    assert.deepStrictEqual(sansControle, resultatType);
+    assert.deepStrictEqual(controle, { effectue: true, corrections: 0, recettes_verifiees: 1, articles_verifies: 1 });
     assert.deepStrictEqual(recu, entreeValide);
   });
 });
