@@ -119,16 +119,13 @@ const LIBELLES_ALLERGENES = {
   soja: "soja", poisson: "poisson", crustaces: "crustacés", sesame: "sésame", celeri: "céleri",
 };
 
-function nomMembre(m, libelle) {
-  return m.nom ? m.nom : libelle;
-}
-
 // Vérifie un plan complet. Retourne { ok, problemes } ; chaque problème dit où, quoi et pour qui.
 function verifierPlan(resultat, entree) {
   const problemes = [];
   const membres = [
-    ...entree.foyer.adultes.map((m, i) => ({ ...m, etiquette: nomMembre(m, `adulte ${i + 1}`), age: 30 })),
-    ...entree.foyer.enfants.map((m, i) => ({ ...m, etiquette: nomMembre(m, `enfant ${i + 1}`) })),
+    // Étiquettes sans prénom : ce texte peut être renvoyé à l'IA pour correction.
+    ...entree.foyer.adultes.map((m, i) => ({ ...m, etiquette: `adulte ${i + 1}`, age: 30 })),
+    ...entree.foyer.enfants.map((m, i) => ({ ...m, etiquette: `enfant ${i + 1} (${m.age < 1 ? "moins d'1 an" : m.age + (m.age === 1 ? " an" : " ans")})` })),
   ];
   const regimeTexte = normaliser(entree.regime || "");
   const regimes = Object.entries(REGLES_REGIMES).filter(([, r]) => r.motif.test(regimeTexte)).map(([nom]) => nom);
@@ -159,11 +156,14 @@ function verifierPlan(resultat, entree) {
   for (const rayon of resultat.courses) {
     for (const article of rayon.articles) controler(null, "courses", article.nom);
   }
+  for (const moment of resultat.checklist_semaine || []) {
+    for (const tache of moment.taches) controler(null, "checklist", tache);
+  }
   return { ok: problemes.length === 0, problemes };
 }
 
 function decrireProbleme(p) {
-  const ou = p.recette ? `recette « ${p.recette} », ${p.zone}` : "liste de courses";
+  const ou = p.recette ? `recette « ${p.recette} », ${p.zone}` : p.zone === "checklist" ? "checklist de la semaine" : "liste de courses";
   if (p.type === "allergie") return `${ou} : « ${p.texte} » contient du ${LIBELLES_ALLERGENES[p.motif]} (« ${p.mot} »), allergène de ${p.membres.join(", ")}`;
   if (p.type === "age") return `${ou} : « ${p.texte} » contient du miel, interdit avant 1 an (${p.membres.join(", ")})`;
   return `${ou} : « ${p.texte} » ne respecte pas le régime « ${p.motif} » (« ${p.mot} »)`;

@@ -1,9 +1,9 @@
 {
-  "name": "Batch cooking des mamans",
-  "short_name": "Batch cooking",
-  "description": "Planifier le batch cooking de la semaine selon le frigo, les intolérances et les âges du foyer.",
+  "name": "Tempo Maman",
+  "short_name": "Tempo Maman",
+  "description": "Menus de batch cooking adaptés à votre famille, rétroplanning, liste de courses et checklist de la semaine.",
   "lang": "fr",
-  "start_url": "./",
+  "start_url": "./ia.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fdf8f4",

@@ -6,6 +6,7 @@ const CLE_FORMULAIRE = "batchcooking-ia-formulaire-v1";
 const CLE_RESULTAT = "batchcooking-ia-resultat-v1";
 const CHAMPS = ["cuisine", "temps", "difficulte"];
 const CLE_COCHES = "batchcooking-ia-coches-v1";
+const CLE_CHECKLIST = "batchcooking-ia-checklist-v1";
 const MAX_INGREDIENTS = 40;
 const MAX_LONGUEUR_FRIGO = 580; // le serveur accepte 600 caractères
 const AJOUTS_RAPIDES = [
@@ -16,9 +17,10 @@ const AJOUTS_RAPIDES = [
 let frigo = []; // ingrédients déjà disponibles
 let foyerUI = null; // interface du foyer (foyer.js)
 let coches = new Set(); // articles de la liste de courses déjà cochés
+let cochesChecklist = new Set(); // tâches de la checklist déjà faites
 
 let resultat = null;
-let onglet = "recettes";
+let onglet = "menus";
 
 // ---------- Stockage local (jamais bloquant) ----------
 
@@ -183,6 +185,85 @@ function afficherCourses(zone) {
   majProgres();
 }
 
+function afficherRetroplanning(zone) {
+  if (!resultat.deroule || resultat.deroule.length === 0) return;
+  zone.append(el("h2", { texte: "Rétroplanning de la session" }));
+  afficherDeroule(zone);
+}
+
+// ---------- Checklist de la semaine, cochable ----------
+
+function momentsChecklist() {
+  return (resultat.checklist_semaine || []).filter((m) => m.taches.length);
+}
+
+function cleTache(moment, tache) {
+  return `${moment}|${tache}`;
+}
+
+function toutesLesTaches() {
+  return momentsChecklist().flatMap((m) => m.taches.map((t) => cleTache(m.moment, t)));
+}
+
+function sauvegarderChecklist() {
+  ecrire(CLE_CHECKLIST, [...cochesChecklist]);
+}
+
+function chargerChecklist() {
+  const brut = lire(CLE_CHECKLIST);
+  cochesChecklist = new Set(Array.isArray(brut) ? brut.filter((x) => typeof x === "string") : []);
+}
+
+function majProgresChecklist() {
+  const texte = document.getElementById("checklist-progres");
+  if (!texte) return;
+  const toutes = toutesLesTaches();
+  const faites = toutes.filter((c) => cochesChecklist.has(c)).length;
+  texte.textContent = faites === toutes.length ? "Tout est fait ✓" : `${faites} / ${toutes.length} tâches faites`;
+  document.getElementById("checklist-barre-remplie").style.width = (toutes.length ? (faites / toutes.length) * 100 : 0) + "%";
+}
+
+function afficherChecklist(zone) {
+  const moments = momentsChecklist();
+  if (moments.length === 0) {
+    zone.append(el("p", { texte: "Cette checklist n'existe pas pour ce plan. Générez un nouveau plan pour l'obtenir." }));
+    return;
+  }
+  const decocher = el("button", { classe: "petit", texte: "Tout décocher" });
+  decocher.type = "button";
+  decocher.addEventListener("click", () => {
+    cochesChecklist = new Set();
+    sauvegarderChecklist();
+    for (const c of zone.querySelectorAll("input[data-tache]")) c.checked = false;
+    majProgresChecklist();
+  });
+  const progres = el("span", {});
+  progres.id = "checklist-progres";
+  const remplie = el("div", {});
+  remplie.id = "checklist-barre-remplie";
+  zone.append(
+    el("div", { classe: "courses-barre" }, [progres, decocher]),
+    el("div", { classe: "barre-progres" }, [remplie]),
+  );
+  for (const m of moments) {
+    const ul = el("ul", { classe: "articles" }, m.taches.map((t) => {
+      const cle = cleTache(m.moment, t);
+      const case_ = document.createElement("input");
+      case_.type = "checkbox";
+      case_.dataset.tache = cle;
+      case_.checked = cochesChecklist.has(cle);
+      case_.addEventListener("change", () => {
+        if (case_.checked) cochesChecklist.add(cle); else cochesChecklist.delete(cle);
+        sauvegarderChecklist();
+        majProgresChecklist();
+      });
+      return el("li", {}, [el("label", { classe: "article" }, [case_, el("span", { classe: "nom", texte: t })])]);
+    }));
+    zone.append(el("section", { classe: "rayon" }, [el("h3", { texte: m.moment }), ul]));
+  }
+  majProgresChecklist();
+}
+
 function afficherDeroule(zone) {
   const etapes = [...resultat.deroule].sort((a, b) => a.minute - b.minute);
   zone.append(el("ul", {}, etapes.map((e) => el("li", {}, [
@@ -203,9 +284,11 @@ function afficherResultat() {
   }
   const zone = document.getElementById("contenu");
   zone.replaceChildren();
-  if (onglet === "recettes") afficherRecettes(zone);
-  else if (onglet === "courses") afficherCourses(zone);
-  else afficherDeroule(zone);
+  if (onglet === "menus") {
+    afficherRecettes(zone);
+    afficherRetroplanning(zone);
+  } else if (onglet === "courses") afficherCourses(zone);
+  else afficherChecklist(zone);
 
   const date = resultat.genere_le ? new Date(resultat.genere_le).toLocaleString("fr-FR") : "";
   document.getElementById("date-resultat").textContent = date ? "Généré le " + date : "";
@@ -215,9 +298,13 @@ function afficherResultat() {
 
 function texteOnglet() {
   if (!resultat) return "";
-  if (onglet === "recettes") {
+  if (onglet === "menus") {
     const conseils = (resultat.conseils_nutrition || []).length
       ? "Conseils de la nutritionniste :\n" + resultat.conseils_nutrition.map((c) => `- ${c}`).join("\n") + "\n\n"
+      : "";
+    const retro = (resultat.deroule || []).length
+      ? "\n\nRétroplanning de la session :\n" + [...resultat.deroule].sort((a, b) => a.minute - b.minute)
+        .map((e) => `${e.minute} min - ${e.action} (${e.recette})${e.appareil ? " [" + e.appareil + "]" : ""}`).join("\n")
       : "";
     return conseils + resultat.recettes.map((r) =>
       [
@@ -232,7 +319,7 @@ function texteOnglet() {
         ...r.etapes.map((e, n) => `${n + 1}. ${e}`),
         "Conservation : " + r.conservation,
       ].join("\n")
-    ).join("\n\n");
+    ).join("\n\n") + retro;
   }
   if (onglet === "courses") {
     if (resultat.courses.length === 0) return "Rien à acheter.";
@@ -240,8 +327,9 @@ function texteOnglet() {
       [r.rayon, ...r.articles.map((a) => `- ${a.quantite} ${a.nom}`.trim())].join("\n")
     ).join("\n\n");
   }
-  return [...resultat.deroule].sort((a, b) => a.minute - b.minute)
-    .map((e) => `${e.minute} min - ${e.action} (${e.recette})${e.appareil ? " [" + e.appareil + "]" : ""}`).join("\n");
+  const moments = momentsChecklist();
+  if (moments.length === 0) return "Pas de checklist pour ce plan.";
+  return moments.map((m) => [m.moment, ...m.taches.map((t) => `[ ] ${t}`)].join("\n")).join("\n\n");
 }
 
 async function copier() {
@@ -393,9 +481,10 @@ function majResumeUstensiles() {
 // Foyer tel que l'attend le serveur : adultes et enfants avec prénom, âge et intolérances.
 function foyerPourServeur() {
   const f = foyerUI.lire();
+  // Les prénoms ne quittent pas l'appareil : seuls l'âge et les intolérances sont envoyés.
   return {
-    adultes: f.adultes.map((p) => ({ nom: p.nom, allergies: [...p.allergies] })),
-    enfants: f.enfants.map((p) => ({ nom: p.nom, age: p.age, allergies: [...p.allergies] })),
+    adultes: f.adultes.map((p) => ({ nom: "", allergies: [...p.allergies] })),
+    enfants: f.enfants.map((p) => ({ nom: "", age: p.age, allergies: [...p.allergies] })),
   };
 }
 
@@ -418,6 +507,7 @@ function foyerDepuisSauvegarde(valeurs) {
 function sauvegarderFormulaire() {
   ecrire(CLE_FORMULAIRE, {
     ...lireFormulaire(),
+    foyer: foyerUI.lire(), // enregistré avec les prénoms, uniquement sur cet appareil
     regimeChoix: casesRegime().filter((c) => c.checked).map((c) => c.value),
     regimeAutre: document.getElementById("regime-autre").value.trim(),
     frigoListe: frigo,
@@ -496,7 +586,9 @@ async function generer(evenement) {
     ecrire(CLE_RESULTAT, resultat);
     coches = new Set();
     sauvegarderCoches();
-    onglet = "recettes";
+    cochesChecklist = new Set();
+    sauvegarderChecklist();
+    onglet = "menus";
     afficherResultat();
     document.getElementById("resultat").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
@@ -520,6 +612,7 @@ function init() {
   const sauvegarde0 = lire(CLE_FORMULAIRE);
   foyerUI = monterFoyer(document.getElementById("foyer"), foyerDepuisSauvegarde(sauvegarde0), () => sauvegarderFormulaire());
   chargerCoches();
+  chargerChecklist();
   initFrigo();
   afficherFrigo();
   restaurerFormulaire();

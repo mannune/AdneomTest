@@ -25,8 +25,8 @@ const recette = (o = {}) => ({
   ingredients: [{ nom: "carotte", quantite: "1 kg" }], etapes: ["Cuire les carottes."], conservation: "3 jours",
   adaptations: "", alternatives: [], ...o,
 });
-const plan = (recettes, courses = [{ rayon: "Fruits et légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }]) => ({
-  recettes, courses, deroule: [], conseils_nutrition: [],
+const plan = (recettes, courses = [{ rayon: "Fruits et légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }], checklist = []) => ({
+  recettes, courses, deroule: [], conseils_nutrition: [], checklist_semaine: checklist,
 });
 
 test("repère les allergènes dans le texte libre, sans faux signal sur les tournures sûres", () => {
@@ -88,11 +88,11 @@ test("un plan sûr est accepté", () => {
 
 test("un allergène d'un membre est repéré dans les ingrédients, les étapes, les remplacements, le nom et les courses", () => {
   const cas = [
-    [recette({ ingredients: [{ nom: "pâtes", quantite: "500 g" }] }), "ingrédients", "gluten", ["Léa"]],
-    [recette({ etapes: ["Servir avec du fromage râpé."] }), "étapes", "lactose", ["Tom"]],
-    [recette({ alternatives: [{ ingredient: "lait", remplacement: "beurre de cacahuète", raison: "x" }] }), "alternatives", "arachides", ["Tom"]],
-    [recette({ nom: "Gratin de saumon" }), "nom", "poisson", ["enfant 2"]],
-    [recette({ ingredients: [{ nom: "oeufs", quantite: "2" }] }), "ingrédients", "oeufs", ["Tom"]],
+    [recette({ ingredients: [{ nom: "pâtes", quantite: "500 g" }] }), "ingrédients", "gluten", ["adulte 1"]],
+    [recette({ etapes: ["Servir avec du fromage râpé."] }), "étapes", "lactose", ["enfant 1 (1 an)"]],
+    [recette({ alternatives: [{ ingredient: "lait", remplacement: "beurre de cacahuète", raison: "x" }] }), "alternatives", "arachides", ["enfant 1 (1 an)"]],
+    [recette({ nom: "Gratin de saumon" }), "nom", "poisson", ["enfant 2 (9 ans)"]],
+    [recette({ ingredients: [{ nom: "oeufs", quantite: "2" }] }), "ingrédients", "oeufs", ["enfant 1 (1 an)"]],
   ];
   for (const [r, zone, motif, membres] of cas) {
     const v = S.verifierPlan(plan([r]), entree);
@@ -129,7 +129,7 @@ test("pas de miel pour un enfant de moins d'un an, mais autorisé sinon", () => 
   const miel = plan([recette({ ingredients: [{ nom: "miel", quantite: "1 c. à café" }] })]);
   const nourrisson = { ...entree, foyer: { ...foyer, enfants: [{ nom: "Tom", age: 0, allergies: [] }] } };
   const v = S.verifierPlan(miel, nourrisson);
-  assert.ok(v.problemes.some((p) => p.type === "age" && p.membres[0] === "Tom"));
+  assert.ok(v.problemes.some((p) => p.type === "age" && p.membres[0] === "enfant 1 (moins d'1 an)"));
   const unAn = { ...entree, foyer: { ...foyer, enfants: [{ nom: "Tom", age: 1, allergies: [] }] } };
   assert.strictEqual(S.verifierPlan(miel, unAn).ok, true);
 });
@@ -138,8 +138,9 @@ test("le texte de correction décrit chaque problème et demande un plan complet
   const v = S.verifierPlan(plan([recette({ nom: "Pâtes au pesto", ingredients: [{ nom: "pâtes", quantite: "500 g" }, { nom: "parmesan", quantite: "50 g" }] })]), entree);
   const t = S.texteCorrection(v.problemes);
   assert.match(t, /Pâtes au pesto/);
-  assert.match(t, /gluten.*Léa/);
-  assert.match(t, /lait.*Tom/);
+  assert.match(t, /gluten.*adulte 1/);
+  assert.match(t, /lait.*enfant 1 \(1 an\)/);
+  assert.ok(!/Léa|Tom/.test(t), "le texte renvoyé à l'IA ne contient aucun prénom");
   assert.match(t, /plan COMPLET corrigé/);
 });
 
@@ -236,7 +237,8 @@ test("appel réel simulé : la correction est renvoyée à Claude dans la conver
     // Second appel : demande, plan fautif de l'assistant, puis correction de l'utilisateur (jamais de prefill).
     assert.strictEqual(J(appels[1].messages.map((m) => m.role)), '["user","assistant","user"]');
     assert.strictEqual(appels[1].messages[1].content, JSON.stringify(contamine));
-    assert.match(appels[1].messages[2].content, /gluten.*Léa/);
+    assert.match(appels[1].messages[2].content, /gluten.*adulte 1/);
+    assert.ok(!/Léa|Tom/.test(JSON.stringify(appels)), "aucun prénom dans les appels à l'API");
     assert.strictEqual(appels[1].model, "claude-sonnet-5-5");
     assert.ok(appels[1].system.includes("chef cuisinier et nutritionniste"));
   } finally {
@@ -253,4 +255,14 @@ test("appel réel simulé : refus du modèle et réponse tronquée donnent des e
       definirClient(null);
     }
   }
+});
+
+test("la checklist de la semaine est contrôlée comme le reste du plan", () => {
+  const checklist = [{ moment: "Jour 2", taches: ["Sortir le fromage râpé du frigo pour les pâtes."] }];
+  const v = S.verifierPlan(plan([recette()], undefined, checklist), entree);
+  assert.strictEqual(v.ok, false);
+  const p = v.problemes.find((x) => x.zone === "checklist");
+  assert.ok(p && p.motif === "gluten" || p.motif === "lactose");
+  assert.match(S.texteCorrection(v.problemes), /checklist de la semaine/);
+  assert.strictEqual(S.verifierPlan(plan([recette()], undefined, [{ moment: "Jour 1", taches: ["Réchauffer la soupe de carottes."] }]), entree).ok, true);
 });

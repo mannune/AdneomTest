@@ -8,6 +8,7 @@ const resultatType = {
   courses: [{ rayon: "Fruits et légumes", articles: [{ nom: "carotte", quantite: "1 kg" }] }],
   deroule: [{ minute: 0, action: "Éplucher", recette: "Soupe", appareil: "" }],
   conseils_nutrition: ["Variez les légumes."],
+  checklist_semaine: [{ moment: "Avant la session", taches: ["Faire les courses."] }],
 };
 const entreeValide = {
   foyer: {
@@ -40,7 +41,10 @@ test("une demande valide renvoie le résultat du générateur", async () => {
     const { controle, ...sansControle } = corps;
     assert.deepStrictEqual(sansControle, resultatType);
     assert.deepStrictEqual(controle, { effectue: true, corrections: 0, recettes_verifiees: 1, articles_verifies: 1 });
-    assert.deepStrictEqual(recu, entreeValide);
+    // Le serveur transmet la demande telle quelle, à une exception près : les prénoms sont retirés.
+    const attendu = JSON.parse(JSON.stringify(entreeValide));
+    for (const m of [...attendu.foyer.adultes, ...attendu.foyer.enfants]) m.nom = "";
+    assert.deepStrictEqual(recu, attendu);
   });
 });
 
@@ -118,7 +122,7 @@ test("les schémas acceptent les données types et le message contient les 5 cha
   assert.ok(EntreeSchema.safeParse(entreeValide).success);
   assert.ok(ResultatSchema.safeParse(resultatType).success);
   const m = construireMessage(entreeValide);
-  for (const morceau of ["Léa (adulte 1)", "gluten", "Tom (enfant de 1 an, bébé)", "œufs, arachides", "enfant de 9 ans",
+  for (const morceau of ["adulte 1 : intolérances : gluten", "enfant 1 (1 an, bébé) : intolérances : œufs, arachides", "enfant 2 (9 ans)",
     "Portions d'adulte équivalentes : 3.1", "végétarien", "au choix", "120", "riz"]) assert.ok(m.includes(morceau), morceau);
 });
 
@@ -216,4 +220,26 @@ test("les niveaux de difficulté du serveur sont ceux de l'app", () => {
   const client = vm.runInContext("NIVEAUX", ctx);
   assert.strictEqual(JSON.stringify(Object.keys(NIVEAUX_DIFFICULTE)), JSON.stringify(Object.keys(client)));
   for (const [nom, rang] of Object.entries(NIVEAUX_DIFFICULTE)) assert.strictEqual(client[nom].rang, rang, nom);
+});
+
+test("confidentialité : les prénoms ne sont jamais transmis à l'IA", async () => {
+  const m = construireMessage(EntreeSchema.parse(entreeValide));
+  assert.ok(m.includes("adulte 1"));
+  let recu = null;
+  await avecServeur(async (e) => { recu = e; return resultatType; }, async (base) => {
+    const r = await post(base, entreeValide); // contient les prénoms « Léa » et « Tom »
+    assert.strictEqual(r.status, 200);
+    assert.ok(recu.foyer.adultes.every((a) => a.nom === "") && recu.foyer.enfants.every((e) => e.nom === ""), "prénoms non retirés");
+    assert.ok(!JSON.stringify(recu).includes("Léa") && !JSON.stringify(recu).includes("Tom"));
+    assert.ok(!construireMessage(EntreeSchema.parse(recu)).match(/Léa|Tom/));
+    assert.deepStrictEqual(recu.foyer.enfants.map((e) => e.age), [1, 9]);
+  });
+});
+
+test("la checklist de la semaine est exigée dans la réponse et demandée dans la consigne", () => {
+  const sans = JSON.parse(JSON.stringify(resultatType));
+  delete sans.checklist_semaine;
+  assert.ok(!ResultatSchema.safeParse(sans).success);
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  for (const mot of ["checklist_semaine", "Avant la session", "Pendant la session", "Jour 1", "Après la session"]) assert.ok(src.includes(mot), mot);
 });

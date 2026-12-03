@@ -114,6 +114,7 @@ const ResultatSchema = z.object({
     appareil: z.string(),
   })),
   conseils_nutrition: z.array(z.string()),
+  checklist_semaine: z.array(z.object({ moment: z.string(), taches: z.array(z.string()) })),
 });
 
 const CONSIGNE_SYSTEME = `Tu es à la fois chef cuisinier et nutritionniste, spécialisé dans le batch cooking pour des familles. Tu réponds toujours en français, avec un ton rassurant et des conseils prudents.
@@ -132,29 +133,36 @@ Règles :
 - Évite le porc et l'alcool.
 - Difficulté : chaque recette reçoit un niveau dans « difficulte ». Facile : 8 ingrédients au plus, 3 étapes simples, aucune technique particulière. Moyen : plusieurs étapes, ou une technique courante (béchamel, farce, boulettes, assemblage en couches, risotto). Difficile : technique délicate ou préparation longue (pâte à pétrir et laisser lever, feuilletage, assemblage de plusieurs préparations). Respecte la difficulté maximale indiquée dans <foyer> : jamais de recette plus difficile.
 - Alternatives : quand l'intolérance d'un membre ou une préférence (végétarien, végétalien…) touche l'ingrédient d'une recette, ne l'abandonne pas si un bon remplacement existe : adapte la recette et liste chaque remplacement dans « alternatives » (ingredient d'origine, remplacement, raison courte). Un remplacement ne doit JAMAIS contenir un allergène d'un membre du foyer (par exemple, pas de tofu si le soja est concerné, pas de boisson d'avoine si le gluten est concerné). Si aucun remplacement sûr n'existe, choisis une autre recette. Les ingrédients de la recette et la liste de courses utilisent les ingrédients de remplacement. Liste vide si aucun remplacement.
+- Checklist de la semaine : dans « checklist_semaine », liste dans cet ordre les moments « Avant la session » (courses, sortir du congélateur, préparer le matériel), « Pendant la session » (4 à 6 grandes étapes), « Jour 1 » à « Jour 7 » (ce qu'il faut sortir, réchauffer ou ajouter pour les repas du jour, en citant les recettes du plan) et « Après la session » (refroidir, portionner, étiqueter avec la date, ranger). Chaque moment compte 2 à 6 tâches courtes à l'impératif. Les tâches ne parlent que des recettes et ingrédients du plan et respectent les mêmes contraintes d'allergies et de régime.
 - Nutrition : dans « conseils_nutrition », donne 3 à 6 conseils courts et prudents adaptés à CE foyer : équilibre des repas, apports à surveiller quand un aliment est exclu (calcium sans lait, fibres sans gluten, fer et vitamine B12 pour un régime végétarien ou végétalien, oméga-3 sans poisson), précautions pour les jeunes enfants. Pas de diagnostic ni de conseil médical : rappelle de s'adresser à un médecin ou à un diététicien pour une allergie diagnostiquée ou un régime strict chez l'enfant.
 - Sécurité des jeunes enfants : jamais de miel avant 1 an, pas de sel ajouté ni de piment pour les bébés, pas de fruits à coque entiers ni de morceaux durs avant 4 à 5 ans. Ne propose pas de boisson végétale pour remplacer le lait comme boisson principale d'un enfant, seulement en cuisine.
 - Les appareils disponibles sont listés dans <foyer>. N'utilise QUE ces appareils, en plus du matériel de base (casseroles, poêles, couteaux, planches, saladiers). Sans four, ne propose aucune cuisson au four ; sans plaques de cuisson, privilégie les autres appareils.
 - Adapte les recettes ET le déroulé aux appareils : lance d'abord les cuissons longues ou passives (mijoteuse, four), fais travailler plusieurs appareils en parallèle (four, plaques, cocotte-minute, cuiseur à riz), utilise la cocotte-minute pour raccourcir les cuissons, le mixeur ou le robot pour gagner du temps sur les soupes et les hachages.
 - Dans le déroulé, indique pour chaque ligne l'appareil utilisé dans le champ « appareil » (chaîne vide si aucun).`;
 
-function decrireMembre(m, libelle) {
+function decrireMembre(libelle, m) {
   const allergies = m.allergies.length ? m.allergies.map((k) => ALLERGENES[k]).join(", ") : "aucune";
-  return `- ${m.nom ? `${m.nom} (${libelle})` : libelle} : intolérances : ${allergies}`;
+  return `- ${libelle} : intolérances : ${allergies}`;
 }
 
-// Lignes décrivant le foyer et portions d'adulte équivalentes.
+// Les prénoms saisis restent sur l'appareil de la maman : ils ne sont jamais transmis à l'IA.
+function anonymiser(entree) {
+  const sansNom = (m) => ({ ...m, nom: "" });
+  return { ...entree, foyer: { adultes: entree.foyer.adultes.map(sansNom), enfants: entree.foyer.enfants.map(sansNom) } };
+}
+
+// Lignes décrivant le foyer (sans prénom) et portions d'adulte équivalentes.
 function decrireFoyer(foyer) {
   const lignes = [];
   let facteur = 0;
   foyer.adultes.forEach((m, i) => {
-    lignes.push(decrireMembre(m, `adulte ${i + 1}`));
+    lignes.push(decrireMembre(`adulte ${i + 1}`, m));
     facteur += FACTEUR_PORTION.adulte;
   });
-  foyer.enfants.forEach((m) => {
+  foyer.enfants.forEach((m, i) => {
     const g = groupeAge(m.age);
     const age = m.age < 1 ? "moins d'1 an" : m.age + (m.age === 1 ? " an" : " ans");
-    lignes.push(decrireMembre(m, `enfant de ${age}${g === "bébé" ? ", bébé" : g === "ado" ? ", adolescent" : ""}`));
+    lignes.push(decrireMembre(`enfant ${i + 1} (${age}${g === "bébé" ? ", bébé" : g === "ado" ? ", adolescent" : ""})`, m));
     facteur += FACTEUR_PORTION[g];
   });
   return { lignes, facteur: Math.round(facteur * 10) / 10 };
@@ -233,6 +241,7 @@ async function genererSecurise(entree, appeler) {
 async function genererFictif(entree) {
   await new Promise((r) => setTimeout(r, 400));
   const sansViande = /vegetarien|vegetalien/.test(normaliser(entree.regime));
+  const riz = sansViande ? "le riz aux pois chiches" : "le riz au poulet";
   const proteine = sansViande ? "pois chiches en conserve" : "blanc de poulet";
   return {
     recettes: [
@@ -273,6 +282,13 @@ async function genererFictif(entree) {
     conseils_nutrition: [
       "Exemple : variez les couleurs de légumes dans la semaine.",
       "Exemple : en cas d'allergie diagnostiquée, suivez les consignes de l'allergologue.",
+    ],
+    checklist_semaine: [
+      { moment: "Avant la session", taches: ["Faire les courses de la liste", "Sortir les contenants et les étiquettes", "Vider un tiroir du congélateur"] },
+      { moment: "Pendant la session", taches: ["Éplucher et couper les légumes", "Lancer les cuissons selon le rétroplanning", "Laisser refroidir avant de ranger"] },
+      { moment: "Jour 1", taches: ["Réchauffer la soupe de carottes", "Sortir le riz du congélateur pour demain"] },
+      { moment: "Jour 2", taches: [`Réchauffer ${riz}`, "Ajouter des légumes frais"] },
+      { moment: "Après la session", taches: ["Portionner dans les boîtes", "Étiqueter avec la date", "Ranger au frigo et au congélateur"] },
     ],
   };
 }
@@ -344,7 +360,7 @@ async function gererGenerate(req, res, generer) {
   }
 
   try {
-    const resultat = await generer(verif.data);
+    const resultat = await generer(anonymiser(verif.data));
     repondreJson(res, 200, resultat);
   } catch (e) {
     repondreJson(res, ...traduireErreur(e));
