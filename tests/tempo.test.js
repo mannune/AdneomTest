@@ -8,7 +8,7 @@ const dossier = path.join(__dirname, "..", "batchcooking");
 const lire = (f) => fs.readFileSync(path.join(dossier, f), "utf8");
 
 test("le formulaire compte 5 champs numérotés, les autres réglages sont dans les options repliées", () => {
-  const html = lire("ia.html");
+  const html = lire("index.html");
   const form = html.slice(html.indexOf('<form id="formulaire"'), html.indexOf("</form>"));
   const numerotes = [...form.matchAll(/>(\d)\. [^<]*</g)].map((m) => Number(m[1]));
   assert.deepStrictEqual(numerotes, [1, 2, 3, 4, 5]);
@@ -18,25 +18,25 @@ test("le formulaire compte 5 champs numérotés, les autres réglages sont dans 
 });
 
 test("la page a trois volets : menus, courses, checklist", () => {
-  const html = lire("ia.html");
+  const html = lire("index.html");
   const onglets = [...html.matchAll(/data-onglet="(\w+)"/g)].map((m) => m[1]);
   assert.deepStrictEqual(onglets, ["menus", "courses", "checklist"]);
 });
 
-test("le manifeste PWA s'appelle Tempo Maman et démarre sur la page IA", () => {
+test("le manifeste PWA s'appelle Tempo Maman et démarre sur la page d'accueil", () => {
   const m = JSON.parse(lire("manifest.webmanifest"));
   assert.strictEqual(m.name, "Tempo Maman");
   assert.strictEqual(m.short_name, "Tempo Maman");
-  assert.strictEqual(m.start_url, "./ia.html");
+  assert.strictEqual(m.start_url, "./");
   assert.strictEqual(m.display, "standalone");
   for (const taille of ["192x192", "512x512"]) assert.ok(m.icons.some((i) => i.sizes === taille), taille);
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(dossier, i.src)), `icône manquante : ${i.src}`);
-  assert.match(lire("ia.html"), /<title>Tempo Maman<\/title>/);
+  assert.match(lire("index.html"), /<title>Tempo Maman<\/title>/);
 });
 
 test("le service worker met en cache tous les fichiers de la page IA", () => {
   const sw = lire("sw.js");
-  for (const f of ["./ia.html", "./ia.js", "./recipes.js", "./foyer.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"]) {
+  for (const f of ["./index.html", "./classique.html", "./ia.js", "./recipes.js", "./foyer.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"]) {
     assert.ok(sw.includes(`"${f}"`), `${f} absent du cache hors ligne`);
   }
 });
@@ -45,4 +45,29 @@ test("les prénoms restent sur l'appareil : le client n'envoie que l'âge et les
   const js = lire("ia.js");
   assert.match(js, /nom: "", allergies: \[\.\.\.p\.allergies\]/);
   assert.ok(!/nom: p\.nom/.test(js), "un prénom est envoyé au serveur");
+});
+
+test("la page vie privée dit l'essentiel : stockage local, prénoms jamais envoyés, pas de suivi, limites sur les allergies", () => {
+  const p = lire("confidentialite.html");
+  for (const mot of ["localStorage", "Les prénoms ne sont jamais envoyés", "Pas de cookies publicitaires", "ni la lecture des étiquettes", "Anthropic", "pas un avis médical"]) {
+    assert.ok(p.includes(mot), `« ${mot} » absent de la page vie privée`);
+  }
+  assert.match(lire("index.html"), /href="confidentialite\.html"/);
+});
+
+test("le lien « Donner mon avis » n'apparaît que si une adresse https est renseignée", () => {
+  const config = lire("config.js");
+  assert.match(config, /avisUrl: ""/, "aucune adresse par défaut");
+  const js = lire("ia.js");
+  assert.match(js, /\^https:/);
+  assert.match(lire("index.html"), /id="lien-avis"[^>]*hidden/);
+  assert.ok(!/<script[^>]*src="https?:/.test(lire("index.html")), "aucun script externe");
+});
+
+test("les documents de lancement existent et couvrent déploiement et bêta", () => {
+  const racine = path.join(__dirname, "..");
+  const deploiement = fs.readFileSync(path.join(racine, "DEPLOIEMENT.md"), "utf8");
+  for (const mot of ["tempo-maman", "ANTHROPIC_API_KEY", "TEMPO_CODE_ACCES", "limite de dépense", "Output Directory"]) assert.ok(deploiement.includes(mot), mot);
+  const beta = fs.readFileSync(path.join(racine, "BETA.md"), "utf8");
+  for (const mot of ["Appel à bêta-testeuses", "Instagram", "Questionnaire de retour", "Suivre les retours", "allergène", "autorisation aux administratrices"]) assert.ok(beta.includes(mot), mot);
 });

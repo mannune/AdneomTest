@@ -211,7 +211,7 @@ test("la consigne et la correction sont bien transmises à Claude (appel réel s
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.match(src, /role: "assistant", content: JSON\.stringify\(correction\.precedent\)/);
   assert.match(src, /texteCorrection\(correction\.problemes\)/);
-  assert.match(src, /genererSecurise\(entree, appeler\)/);
+  assert.match(src, /genererSecurise\(anonymiser\(verif\.data\), appeler, options\)/);
   assert.match(src, /Le plan fautif n'est jamais renvoyé/);
 });
 

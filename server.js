@@ -1,7 +1,7 @@
 // Serveur local : sert l'app (dossier batchcooking/) et expose POST /api/generate.
 // La clé API Anthropic reste côté serveur (variable ANTHROPIC_API_KEY) : elle n'est jamais envoyée au navigateur.
 //
-// Lancer :  npm start        puis ouvrir http://localhost:3000/ia.html
+// Lancer :  npm start        puis ouvrir http://localhost:3000/
 // Sans clé : MOCK_IA=1 npm start   (réponse fictive, pour tester l'interface)
 
 const http = require("node:http");
@@ -190,7 +190,7 @@ Génère le plan de batch cooking.`;
 let client = null;
 
 // `correction` : { precedent, problemes } quand le contrôle de sécurité a refusé la réponse précédente.
-async function genererAvecClaude(entree, correction = null) {
+async function genererAvecClaude(entree, correction = null, options = {}) {
   const Anthropic = require("@anthropic-ai/sdk");
   const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
   client = client || new Anthropic();
@@ -207,7 +207,7 @@ async function genererAvecClaude(entree, correction = null) {
     system: CONSIGNE_SYSTEME,
     messages,
     output_config: { effort: "medium", format: zodOutputFormat(ResultatSchema) },
-  });
+  }, options.timeoutMs ? { timeout: options.timeoutMs } : undefined);
 
   if (reponse.stop_reason === "refusal") {
     throw new ErreurService(422, "La demande a été refusée par le modèle. Reformulez les champs libres.");
@@ -221,10 +221,16 @@ async function genererAvecClaude(entree, correction = null) {
 // Contrôle de sécurité : le plan est relu par des règles déterministes (securite.js) avant d'être renvoyé.
 // En cas de problème, l'IA est invitée à corriger (jusqu'à MAX_CORRECTIONS fois) ; sinon le plan est refusé.
 // Le plan fautif n'est jamais renvoyé à l'utilisateur.
-async function genererSecurise(entree, appeler) {
+// `options.budgetMs` : temps total disponible (fonction serverless à durée limitée). Quand il ne reste plus assez de
+// temps pour une correction, la demande est refusée proprement au lieu de dépasser la limite.
+const MARGE_CORRECTION_MS = 45_000;
+
+async function genererSecurise(entree, appeler, options = {}) {
+  const debut = Date.now();
+  const reste = () => (options.budgetMs ? options.budgetMs - (Date.now() - debut) : Infinity);
   let correction = null;
   for (let corrections = 0; ; corrections++) {
-    const resultat = await appeler(entree, correction);
+    const resultat = await appeler(entree, correction, { timeoutMs: Number.isFinite(reste()) ? Math.max(5_000, reste() - 2_000) : undefined });
     const verification = verifierPlan(resultat, entree);
     if (verification.ok) return { ...resultat, controle: resumeControle(resultat, corrections) };
 
@@ -232,6 +238,9 @@ async function genererSecurise(entree, appeler) {
     console.warn(`Contrôle de sécurité : ${verification.problemes.length} problème(s) (${[...new Set(verification.problemes.map((p) => p.motif))].join(", ")}), essai ${corrections + 1}`);
     if (corrections >= MAX_CORRECTIONS) {
       throw new ErreurService(422, "Le plan proposé ne respectait pas toutes les intolérances du foyer, même après correction automatique. Réessayez : par sécurité, il n'est pas affiché.");
+    }
+    if (reste() < MARGE_CORRECTION_MS) {
+      throw new ErreurService(504, "Le plan proposé devait être corrigé pour respecter les intolérances du foyer, mais le temps imparti est écoulé. Réessayez : par sécurité, il n'est pas affiché.");
     }
     correction = { precedent: resultat, problemes: verification.problemes };
   }
@@ -300,6 +309,37 @@ class ErreurService extends Error {
   }
 }
 
+// ---------- Accès et traitement d'une demande (partagés par le serveur local et la fonction Vercel) ----------
+
+// Code d'accès optionnel (variable TEMPO_CODE_ACCES) : protège ton crédit API pendant la bêta.
+function controlerAcces(valeur) {
+  const attendu = process.env.TEMPO_CODE_ACCES;
+  if (!attendu) return true;
+  const a = Buffer.from(String(valeur || ""));
+  const b = Buffer.from(attendu);
+  return a.length === b.length && require("node:crypto").timingSafeEqual(a, b);
+}
+
+function appelerParDefaut() {
+  return process.env.MOCK_IA ? genererFictif : genererAvecClaude;
+}
+
+// Valide la demande, retire les prénoms, génère et contrôle. Retourne { statut, corps }.
+async function traiterDemande(brut, appeler = appelerParDefaut(), options = {}) {
+  const verif = EntreeSchema.safeParse(brut);
+  if (!verif.success) {
+    const champs = [...new Set(verif.error.issues.map((i) => i.path.join(".")))].join(", ");
+    return { statut: 400, corps: { erreur: `Champs invalides : ${champs}.` } };
+  }
+  try {
+    const resultat = await genererSecurise(anonymiser(verif.data), appeler, options);
+    return { statut: 200, corps: resultat };
+  } catch (e) {
+    const [statut, corps] = traduireErreur(e);
+    return { statut, corps };
+  }
+}
+
 // ---------- HTTP ----------
 
 const TYPES = {
@@ -340,7 +380,10 @@ function lireCorps(req) {
   });
 }
 
-async function gererGenerate(req, res, generer) {
+async function gererGenerate(req, res, appeler) {
+  if (!controlerAcces(req.headers["x-code-acces"])) {
+    return repondreJson(res, 401, { erreur: "Code d'accès requis ou incorrect.", code_requis: true });
+  }
   const type = req.headers["content-type"] || "";
   if (!type.includes("application/json")) {
     return repondreJson(res, 415, { erreur: "Le contenu doit être au format JSON." });
@@ -352,19 +395,8 @@ async function gererGenerate(req, res, generer) {
     if (e instanceof ErreurService) return repondreJson(res, e.statut, { erreur: e.message });
     return repondreJson(res, 400, { erreur: "JSON invalide." });
   }
-
-  const verif = EntreeSchema.safeParse(brut);
-  if (!verif.success) {
-    const champs = [...new Set(verif.error.issues.map((i) => i.path.join(".")))].join(", ");
-    return repondreJson(res, 400, { erreur: `Champs invalides : ${champs}.` });
-  }
-
-  try {
-    const resultat = await generer(anonymiser(verif.data));
-    repondreJson(res, 200, resultat);
-  } catch (e) {
-    repondreJson(res, ...traduireErreur(e));
-  }
+  const { statut, corps } = await traiterDemande(brut, appeler);
+  repondreJson(res, statut, corps);
 }
 
 function traduireErreur(e) {
@@ -375,6 +407,9 @@ function traduireErreur(e) {
   }
   if (e instanceof Anthropic.AuthenticationError || /authentication|api key|credential/i.test(String(e.message))) {
     return [500, { erreur: "Clé API Anthropic absente ou invalide. Définissez ANTHROPIC_API_KEY puis relancez le serveur." }];
+  }
+  if (e instanceof Anthropic.APIConnectionTimeoutError) {
+    return [504, { erreur: "L'IA a mis trop de temps à répondre. Réessayez." }];
   }
   if (e instanceof Anthropic.APIConnectionError) {
     return [502, { erreur: "Impossible de joindre l'API Anthropic (réseau ou proxy). Vérifiez votre connexion." }];
@@ -411,8 +446,7 @@ function servirStatique(req, res) {
   });
 }
 
-function creerServeur(appeler = process.env.MOCK_IA ? genererFictif : genererAvecClaude) {
-  const generer = (entree) => genererSecurise(entree, appeler);
+function creerServeur(appeler = appelerParDefaut()) {
   return http.createServer((req, res) => {
     const chemin = (req.url || "").split("?")[0];
     if (chemin === "/api/generate") {
@@ -420,7 +454,7 @@ function creerServeur(appeler = process.env.MOCK_IA ? genererFictif : genererAve
         res.setHeader("Allow", "POST");
         return repondreJson(res, 405, { erreur: "Méthode non autorisée." });
       }
-      return gererGenerate(req, res, generer);
+      return gererGenerate(req, res, appeler);
     }
     if (req.method !== "GET" && req.method !== "HEAD") {
       res.writeHead(405);
@@ -435,12 +469,12 @@ function definirClient(c) {
   client = c;
 }
 
-module.exports = { creerServeur, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+module.exports = { creerServeur, traiterDemande, controlerAcces, appelerParDefaut, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;
   creerServeur().listen(port, "127.0.0.1", () => {
-    console.log(`App : http://localhost:${port}/ia.html`);
+    console.log(`Tempo Maman : http://localhost:${port}/`);
     console.log(process.env.MOCK_IA ? "Mode MOCK_IA : réponses fictives, aucun appel à l'API." : `Modèle : ${MODELE}`);
   });
 }

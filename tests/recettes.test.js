@@ -204,7 +204,7 @@ test("un foyer enregistré corrompu est corrigé", () => {
 
 test("le filtre de temps va jusqu'à 3 heures et couvre toutes les recettes", () => {
   const foyer = [membre("adulte")];
-  const html = fs.readFileSync(path.join(dossier, "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(dossier, "classique.html"), "utf8");
   const valeurs = [...html.matchAll(/<select id="filtre-temps">([\s\S]*?)<\/select>/g)][0][1]
     .match(/value="(\d+)"/g).map((v) => Number(v.replace(/\D/g, "")));
   assert.ok(valeurs.includes(180), "option 3 heures absente");

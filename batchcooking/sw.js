@@ -2,15 +2,17 @@
 // Stratégie : réseau d'abord (pour recevoir les mises à jour), cache en secours.
 // Incrémenter la version du cache à chaque changement des fichiers de l'app.
 
-const VERSION_CACHE = "batchcooking-v22";
+const VERSION_CACHE = "batchcooking-v25";
 
 const FICHIERS_APP = [
   "./",
   "./index.html",
   "./app.js",
+  "./config.js",
+  "./confidentialite.html",
   "./recipes.js",
   "./foyer.js",
-  "./ia.html",
+  "./classique.html",
   "./ia.js",
   "./manifest.webmanifest",
   "./icon.svg",

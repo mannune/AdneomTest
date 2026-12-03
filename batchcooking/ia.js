@@ -7,6 +7,7 @@ const CLE_RESULTAT = "batchcooking-ia-resultat-v1";
 const CHAMPS = ["cuisine", "temps", "difficulte"];
 const CLE_COCHES = "batchcooking-ia-coches-v1";
 const CLE_CHECKLIST = "batchcooking-ia-checklist-v1";
+const CLE_CODE = "batchcooking-ia-code-v1"; // code d'accès bêta, gardé sur cet appareil
 const MAX_INGREDIENTS = 40;
 const MAX_LONGUEUR_FRIGO = 580; // le serveur accepte 600 caractères
 const AJOUTS_RAPIDES = [
@@ -569,19 +570,28 @@ async function generer(evenement) {
 
   const bouton = document.getElementById("btn-generer");
   bouton.disabled = true;
-  bouton.textContent = "Génération en cours (jusqu'à une minute)…";
+  bouton.textContent = "Génération en cours (jusqu'à 2 minutes)…";
 
   try {
+    const code = document.getElementById("code-acces").value.trim() || lire(CLE_CODE) || "";
     const reponse = await fetch("/api/generate", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(code ? { "x-code-acces": code } : {}) },
       body: JSON.stringify(donnees),
     });
     let corps = null;
     try { corps = await reponse.json(); } catch (e) {}
+    if (reponse.status === 401) {
+      // Bêta fermée : on demande le code d'accès, puis il est gardé pour les fois suivantes.
+      supprimer(CLE_CODE);
+      document.getElementById("bloc-code").hidden = false;
+      document.getElementById("code-acces").focus();
+      throw new Error("Entrez le code d'accès bêta que vous avez reçu, puis relancez la génération.");
+    }
     if (!reponse.ok) {
       throw new Error((corps && corps.erreur) || `Erreur du serveur (${reponse.status}).`);
     }
+    if (code) ecrire(CLE_CODE, code);
     resultat = { ...corps, genere_le: new Date().toISOString() };
     ecrire(CLE_RESULTAT, resultat);
     coches = new Set();
@@ -594,7 +604,7 @@ async function generer(evenement) {
   } catch (e) {
     const horsLigne = e instanceof TypeError;
     montrerErreur(horsLigne
-      ? "Impossible de joindre le serveur. Lancez-le avec « npm start » et ouvrez l'app via http://localhost:3000/ia.html."
+      ? "Impossible de joindre le serveur. Vérifiez votre connexion. En local, lancez « npm start » et ouvrez http://localhost:3000/."
       : e.message);
   } finally {
     bouton.disabled = false;
@@ -608,7 +618,17 @@ function resultatValide(r) {
   return r && Array.isArray(r.recettes) && Array.isArray(r.courses) && Array.isArray(r.deroule);
 }
 
+// Lien « Donner mon avis » : affiché seulement si une adresse est renseignée dans config.js.
+function initAvis() {
+  const url = window.TEMPO && window.TEMPO.avisUrl;
+  if (!/^https:\/\//.test(url || "")) return;
+  const lien = document.getElementById("lien-avis");
+  lien.href = url;
+  lien.hidden = false;
+}
+
 function init() {
+  initAvis();
   const sauvegarde0 = lire(CLE_FORMULAIRE);
   foyerUI = monterFoyer(document.getElementById("foyer"), foyerDepuisSauvegarde(sauvegarde0), () => sauvegarderFormulaire());
   chargerCoches();

@@ -1,43 +1,74 @@
-# Déployer l'app Batch cooking
+# Mettre Tempo Maman en ligne sur Vercel
 
-L'app est un site statique : aucun serveur ni compilation. Le dossier à publier est `batchcooking/`.
+Tempo Maman se compose de deux parties :
 
-## Option A : Netlify (recommandée, relié au dépôt)
+- **le site** (dossier `batchcooking/`) : pages, recettes, service worker, manifeste PWA ;
+- **une fonction serverless** (`api/generate.js`) : elle appelle Claude avec ta clé API, qui reste **secrète** côté serveur.
 
-Le fichier `netlify.toml` à la racine du dépôt configure déjà tout.
+Tout est déjà configuré dans `vercel.json`. Il reste à créer le projet et à saisir deux variables.
 
-1. Connectez-vous sur https://app.netlify.com avec votre compte GitHub.
-2. « Add new project » puis « Import an existing project », et choisissez `mannune/AdneomTest`.
-3. Branche de production : `claude/moms-app-development-qrag4v` (ou `master` après fusion de la PR).
-4. Vérifiez que les réglages détectés sont :
-   - Build command : vide
-   - Publish directory : `batchcooking`
-5. Cliquez sur « Deploy ». Netlify donne une adresse du type `https://nom-choisi.netlify.app`.
+## 1. Créer le projet (5 minutes)
 
-Chaque nouveau commit sur la branche met le site à jour automatiquement.
+1. Va sur https://vercel.com et connecte-toi avec ton compte **GitHub** (offre gratuite « Hobby »).
+2. Clique sur **Add New… > Project**, puis importe le dépôt `mannune/AdneomTest`.
+3. Donne au projet le nom **`tempo-maman`** (l'adresse sera `tempo-maman.vercel.app` si le nom est libre ; sinon Vercel proposera `tempo-maman-xxxx.vercel.app`).
+4. Réglages :
+   - **Framework Preset** : `Other`
+   - **Build Command** : laisser vide
+   - **Output Directory** : `batchcooking` (déjà indiqué par `vercel.json`)
+   - **Install Command** : celui par défaut (`npm install`)
+5. **Production Branch** (Settings > Git) : `claude/moms-app-development-qrag4v`, tant que le travail n'est pas fusionné dans `main`.
 
-## Option B : Netlify Drop (sans GitHub, pour un test rapide)
+## 2. Saisir les variables secrètes (avant le premier déploiement)
 
-1. Ouvrez https://app.netlify.com/drop.
-2. Glissez le dossier `batchcooking/` dans la page.
-3. Récupérez l'adresse publique. Pour une mise à jour, il faut glisser le dossier à nouveau.
+Dans **Settings > Environment Variables**, ajoute pour **Production et Preview** :
 
-## Option C : Cloudflare Pages
+| Nom | Valeur | Rôle |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | ta clé `sk-ant-…` | appels à Claude |
+| `TEMPO_CODE_ACCES` | un code choisi, par ex. `maman-beta-2026` | protège ton crédit : seules les testeuses qui le connaissent peuvent générer |
 
-1. Créez un projet sur https://dash.cloudflare.com (Workers & Pages, puis Pages).
-2. Reliez le dépôt `mannune/AdneomTest`.
-3. Réglages : Framework preset « None », Build command vide, Build output directory `batchcooking`.
+Ne mets **jamais** la clé dans le code, dans GitHub ni dans une capture d'écran.
 
-## Après le déploiement : vérifications
+## 3. Déployer et vérifier
 
-- L'adresse s'ouvre en HTTPS et l'app s'affiche.
-- Le manifeste est reconnu : dans Chrome, Outils de développement, onglet Application, « Manifest » ne signale pas d'erreur.
-- Le mode hors ligne fonctionne : ouvrez l'app, puis activez « Hors ligne » dans les outils de développement et rechargez la page.
+1. Clique sur **Deploy**. Compte 1 à 2 minutes.
+2. Ouvre l'adresse sur ton téléphone. Tu dois voir **Tempo Maman** et ses 5 champs.
+3. Remplis le formulaire et clique sur « Générer mon plan ». Le champ « Code d'accès bêta » apparaît : saisis ton code.
+4. Un plan s'affiche en moins de 2 minutes, avec le bandeau « Contrôle de sécurité effectué ».
+5. Sur Android (Chrome) : menu ⋮ > **Installer l'application**. Sur iPhone (Safari) : Partager > **Sur l'écran d'accueil**.
 
-## Générer l'APK Android (le lendemain)
+## 4. Protéger ton budget (important)
 
-1. Allez sur https://www.pwabuilder.com et collez l'adresse publique.
-2. Cliquez sur « Package for stores », puis Android.
-3. Téléchargez le package, puis installez l'APK sur le téléphone. Autorisez l'installation depuis une source inconnue si le téléphone le demande.
+Dans https://console.anthropic.com :
 
-Note : pour que l'app s'ouvre en plein écran sans barre d'adresse, il faudra ensuite publier un fichier `assetlinks.json` sur le site. PWABuilder ou Bubblewrap le génère avec l'empreinte de signature de l'APK.
+- fixe une **limite de dépense mensuelle** (par exemple 10 à 20 €) ;
+- active une **alerte e-mail** à 50 % ;
+- crée une clé **dédiée à ce projet** (nom `tempo-maman`), pour pouvoir la supprimer en un clic.
+
+Pendant la bêta, un plan coûte de l'ordre de quelques centimes ; un plan corrigé automatiquement coûte jusqu'à trois fois plus.
+
+## 5. Si quelque chose ne marche pas
+
+| Symptôme | Cause probable |
+|---|---|
+| « Clé API Anthropic absente ou invalide » | variable `ANTHROPIC_API_KEY` manquante ou mal copiée ; **redéployer** après l'avoir corrigée |
+| « Code d'accès requis ou incorrect » | `TEMPO_CODE_ACCES` différente de celle saisie |
+| Erreur au déploiement parlant de `maxDuration` | l'offre gratuite n'autorise pas 300 s : mets `60` dans `vercel.json` (`functions > api/generate.js > maxDuration`) et préviens-moi, j'allège la génération |
+| « L'IA a mis trop de temps à répondre » | génération plus longue que la durée maximale : réessayer, ou me le signaler |
+| Une ancienne version s'affiche | vider le cache du site (F12 > Application > Service Workers > Unregister) |
+
+## 6. Retirer l'accès
+
+- Pour fermer la bêta : **change** la valeur de `TEMPO_CODE_ACCES` (l'ancien code ne marche plus), ou supprime la clé dans la console Anthropic. Attention : si tu **supprimes** la variable `TEMPO_CODE_ACCES`, l'accès devient libre pour tout le monde.
+- Si la clé fuit : supprime-la tout de suite dans la console Anthropic, crée-en une autre et remets-la dans Vercel.
+
+## Annexe : lancer en local
+
+```bash
+npm install
+export ANTHROPIC_API_KEY="…"     # PowerShell : $env:ANTHROPIC_API_KEY="…"
+npm start                         # http://localhost:3000/
+MOCK_IA=1 npm start               # sans clé : réponses fictives pour tester l'interface
+npm test
+```

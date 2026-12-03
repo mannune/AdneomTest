@@ -3,7 +3,7 @@
   "short_name": "Tempo Maman",
   "description": "Menus de batch cooking adaptés à votre famille, rétroplanning, liste de courses et checklist de la semaine.",
   "lang": "fr",
-  "start_url": "./ia.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fdf8f4",

@@ -105,7 +105,7 @@ test("erreur d'authentification : message clair", async () => {
 
 test("le serveur sert l'app et bloque la sortie du dossier", async () => {
   await avecServeur(async () => resultatType, async (base) => {
-    for (const page of ["/", "/ia.html", "/ia.js", "/recipes.js"]) {
+    for (const page of ["/", "/classique.html", "/ia.js", "/recipes.js"]) {
       assert.strictEqual((await fetch(base + page)).status, 200, page);
     }
     assert.strictEqual((await fetch(base + "/inconnu.html")).status, 404);
