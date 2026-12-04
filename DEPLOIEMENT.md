@@ -17,7 +17,10 @@ Tout est déjà configuré dans `vercel.json`. Il reste à créer le projet et �
    - **Build Command** : laisser vide
    - **Output Directory** : `batchcooking` (déjà indiqué par `vercel.json`)
    - **Install Command** : celui par défaut (`npm install`)
-5. **Production Branch** (Settings > Git) : `claude/moms-app-development-qrag4v`, tant que le travail n'est pas fusionné dans `main`.
+5. **Branche de production** : Vercel déploie d'abord `master`, qui ne contient pas Tempo Maman (page « This page doesn't exist », c'est normal). Pour publier la bonne branche :
+   1. Pousse un commit sur `claude/moms-app-development-qrag4v` : Vercel crée alors un déploiement de cette branche.
+   2. Ouvre **Settings > Environments > Production > Branch Tracking**, tape `claude/moms-app-development-qrag4v` et clique sur **Save**. Si Vercel répond « No deployments found for … », c'est que l'étape 1 n'est pas terminée : attends la fin du déploiement puis clique sur **Retry**.
+   3. Les commits suivants de cette branche partent ensuite directement en production.
 
 ## 2. Saisir les variables secrètes (avant le premier déploiement)
 
