@@ -115,6 +115,15 @@ function formaterPortions(n) {
   return Number.isInteger(arrondi) ? String(arrondi) : arrondi.toFixed(1).replace(".", ",");
 }
 
+// Les prénoms ne sont jamais envoyés à l'IA : elle parle de « adulte 1 » ou « enfant 2 ». À l'affichage, sur l'appareil,
+// on remet les prénoms saisis (« Pour l'adulte 1 » devient « Pour Léa »). Sans prénom, le texte reste inchangé.
+function personnaliserTexte(texte, foyer) {
+  const prenoms = {};
+  foyer.adultes.forEach((p, i) => { if (p.nom) prenoms[`adulte ${i + 1}`] = p.nom; });
+  foyer.enfants.forEach((p, i) => { if (p.nom) prenoms[`enfant ${i + 1}`] = p.nom; });
+  return String(texte).replace(/\b(?:l['’]\s?|le |la )?(adulte|enfant) (\d)\b/gi, (trouve, type, n) => prenoms[`${type.toLowerCase()} ${n}`] || trouve);
+}
+
 // ---------- Interface ----------
 
 function echapperHtml(texte) {

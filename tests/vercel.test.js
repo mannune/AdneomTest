@@ -135,3 +135,27 @@ test("le client envoie le code d'accès en en-tête et le garde sur l'appareil",
   assert.match(js, /ecrire\(CLE_CODE, code\)/);
   assert.match(fs.readFileSync(path.join(racine, "batchcooking", "index.html"), "utf8"), /id="bloc-code" hidden/);
 });
+
+test("le coût réel d'une génération est journalisé, sans donnée personnelle, pour fixer le prix des packs", async () => {
+  const { estimerCout, PRIX_PAR_MILLION, definirClient, genererAvecClaude } = require("../server.js");
+  assert.strictEqual(PRIX_PAR_MILLION.entree, 2);
+  assert.strictEqual(PRIX_PAR_MILLION.sortie, 10);
+  // 4 000 jetons en entrée et 10 000 en sortie : 0,008 $ + 0,100 $ = 0,108 $.
+  assert.ok(Math.abs(estimerCout({ entree: 4000, sortie: 10000 }) - 0.108) < 1e-9);
+
+  const plan = { recettes: [], courses: [], deroule: [], conseils_nutrition: [], checklist_semaine: [] };
+  definirClient({ messages: { async parse() { return { stop_reason: "end_turn", parsed_output: plan, usage: { input_tokens: 4000, output_tokens: 10000 } }; } } });
+  const journal = [];
+  const avant = console.log;
+  console.log = (...a) => journal.push(a.join(" "));
+  try {
+    await genererSecurise(entree, genererAvecClaude);
+  } finally {
+    console.log = avant;
+    definirClient(null);
+  }
+  const ligne = journal.find((l) => l.startsWith("Coût estimé"));
+  assert.ok(ligne, "aucune ligne de coût");
+  assert.match(ligne, /0\.108 \$ \(1 appel\(s\) à l'IA, 4000 jetons en entrée, 10000 en sortie\)/);
+  assert.ok(!/Léa|Tom|lait|gluten/.test(ligne), "le journal ne contient aucune donnée personnelle");
+});

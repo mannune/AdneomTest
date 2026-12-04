@@ -12,6 +12,18 @@ const { MAX_CORRECTIONS, normaliser, verifierPlan, texteCorrection, resumeContro
 
 const RACINE = path.join(__dirname, "batchcooking");
 const MODELE = "claude-sonnet-5-5";
+
+// Tarif indicatif de claude-sonnet-5-5, en dollars par million de jetons : à vérifier sur la page de tarifs d'Anthropic.
+const PRIX_PAR_MILLION = { entree: 2, sortie: 10 };
+
+function estimerCout(usage) {
+  return (usage.entree * PRIX_PAR_MILLION.entree + usage.sortie * PRIX_PAR_MILLION.sortie) / 1_000_000;
+}
+
+// Journal du coût d'une génération (aucune donnée personnelle) : sert à fixer le prix des packs.
+function journaliserCout(usage) {
+  console.log(`Coût estimé : ${estimerCout(usage).toFixed(3)} $ (${usage.appels} appel(s) à l'IA, ${usage.entree} jetons en entrée, ${usage.sortie} en sortie)`);
+}
 const TAILLE_MAX_CORPS = 20 * 1024;
 
 const CUISINES = {
@@ -209,6 +221,12 @@ async function genererAvecClaude(entree, correction = null, options = {}) {
     output_config: { effort: "medium", format: zodOutputFormat(ResultatSchema) },
   }, options.timeoutMs ? { timeout: options.timeoutMs } : undefined);
 
+  if (options.usage && reponse.usage) {
+    options.usage.appels++;
+    options.usage.entree += (reponse.usage.input_tokens || 0) + (reponse.usage.cache_creation_input_tokens || 0) + (reponse.usage.cache_read_input_tokens || 0);
+    options.usage.sortie += reponse.usage.output_tokens || 0;
+  }
+
   if (reponse.stop_reason === "refusal") {
     throw new ErreurService(422, "La demande a été refusée par le modèle. Reformulez les champs libres.");
   }
@@ -228,10 +246,12 @@ const MARGE_CORRECTION_MS = 45_000;
 async function genererSecurise(entree, appeler, options = {}) {
   const debut = Date.now();
   const reste = () => (options.budgetMs ? options.budgetMs - (Date.now() - debut) : Infinity);
+  const usage = { appels: 0, entree: 0, sortie: 0 };
   let correction = null;
   for (let corrections = 0; ; corrections++) {
-    const resultat = await appeler(entree, correction, { timeoutMs: Number.isFinite(reste()) ? Math.max(5_000, reste() - 2_000) : undefined });
+    const resultat = await appeler(entree, correction, { timeoutMs: Number.isFinite(reste()) ? Math.max(5_000, reste() - 2_000) : undefined, usage });
     const verification = verifierPlan(resultat, entree);
+    if (usage.appels) journaliserCout(usage);
     if (verification.ok) return { ...resultat, controle: resumeControle(resultat, corrections) };
 
     // Journal sans donnée personnelle : seulement le nombre et le type de problèmes.
@@ -469,7 +489,7 @@ function definirClient(c) {
   client = c;
 }
 
-module.exports = { creerServeur, traiterDemande, controlerAcces, appelerParDefaut, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+module.exports = { estimerCout, PRIX_PAR_MILLION, creerServeur, traiterDemande, controlerAcces, appelerParDefaut, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;

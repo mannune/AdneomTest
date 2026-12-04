@@ -48,6 +48,11 @@ function supprimer(cle) {
   } catch (e) {}
 }
 
+// Texte de l'IA avec les prénoms de la famille remis à la place de « adulte 1 », « enfant 2 » (voir foyer.js).
+function perso(texte) {
+  return foyerUI ? personnaliserTexte(texte, foyerUI.lire()) : String(texte);
+}
+
 // ---------- Construction du DOM ----------
 
 function el(tag, options = {}, enfants = []) {
@@ -80,7 +85,7 @@ function afficherRecettes(zone) {
   if (conseils.length) {
     zone.append(el("section", { classe: "conseils" }, [
       el("h3", { texte: "Conseils de la nutritionniste" }),
-      liste("ul", conseils),
+      liste("ul", conseils.map(perso)),
     ]));
   }
   for (const r of resultat.recettes) {
@@ -92,19 +97,19 @@ function afficherRecettes(zone) {
       ...(alternatives.length ? [el("div", { classe: "alternatives" }, [
         el("strong", { texte: "🔄 Alternatives adaptées à votre foyer" }),
         el("ul", {}, alternatives.map((a) => el("li", {}, [
-          el("strong", { texte: a.ingredient }),
+          el("strong", { texte: perso(a.ingredient) }),
           document.createTextNode(" → "),
-          el("strong", { texte: a.remplacement }),
+          el("strong", { texte: perso(a.remplacement) }),
           el("br"),
-          el("span", { classe: "discret", texte: a.raison }),
+          el("span", { classe: "discret", texte: perso(a.raison) }),
         ]))),
       ])] : []),
       el("h4", { texte: "Ingrédients" }),
       liste("ul", r.ingredients.map((i) => `${i.quantite} ${i.nom}`.trim())),
       el("h4", { texte: "Préparation" }),
-      liste("ol", r.etapes),
+      liste("ol", r.etapes.map(perso)),
       el("p", { classe: "discret", texte: "Conservation : " + r.conservation }),
-      ...(r.adaptations ? [el("p", { classe: "note", texte: "Adaptations : " + r.adaptations })] : []),
+      ...(r.adaptations ? [el("p", { classe: "note", texte: "Adaptations : " + perso(r.adaptations) })] : []),
     ]));
   }
 }
@@ -258,7 +263,7 @@ function afficherChecklist(zone) {
         sauvegarderChecklist();
         majProgresChecklist();
       });
-      return el("li", {}, [el("label", { classe: "article" }, [case_, el("span", { classe: "nom", texte: t })])]);
+      return el("li", {}, [el("label", { classe: "article" }, [case_, el("span", { classe: "nom", texte: perso(t) })])]);
     }));
     zone.append(el("section", { classe: "rayon" }, [el("h3", { texte: m.moment }), ul]));
   }
@@ -301,7 +306,7 @@ function texteOnglet() {
   if (!resultat) return "";
   if (onglet === "menus") {
     const conseils = (resultat.conseils_nutrition || []).length
-      ? "Conseils de la nutritionniste :\n" + resultat.conseils_nutrition.map((c) => `- ${c}`).join("\n") + "\n\n"
+      ? "Conseils de la nutritionniste :\n" + resultat.conseils_nutrition.map((c) => `- ${perso(c)}`).join("\n") + "\n\n"
       : "";
     const retro = (resultat.deroule || []).length
       ? "\n\nRétroplanning de la session :\n" + [...resultat.deroule].sort((a, b) => a.minute - b.minute)
@@ -317,7 +322,7 @@ function texteOnglet() {
         "Ingrédients :",
         ...r.ingredients.map((i) => `- ${i.quantite} ${i.nom}`.trim()),
         "Préparation :",
-        ...r.etapes.map((e, n) => `${n + 1}. ${e}`),
+        ...r.etapes.map((e, n) => `${n + 1}. ${perso(e)}`),
         "Conservation : " + r.conservation,
       ].join("\n")
     ).join("\n\n") + retro;
@@ -330,7 +335,7 @@ function texteOnglet() {
   }
   const moments = momentsChecklist();
   if (moments.length === 0) return "Pas de checklist pour ce plan.";
-  return moments.map((m) => [m.moment, ...m.taches.map((t) => `[ ] ${t}`)].join("\n")).join("\n\n");
+  return moments.map((m) => [m.moment, ...m.taches.map((t) => `[ ] ${perso(t)}`)].join("\n")).join("\n\n");
 }
 
 async function copier() {

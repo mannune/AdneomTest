@@ -71,3 +71,22 @@ test("les documents de lancement existent et couvrent déploiement et bêta", ()
   const beta = fs.readFileSync(path.join(racine, "BETA.md"), "utf8");
   for (const mot of ["Appel à bêta-testeuses", "Instagram", "Questionnaire de retour", "Suivre les retours", "allergène", "autorisation aux administratrices"]) assert.ok(beta.includes(mot), mot);
 });
+
+test("les prénoms sont remis à l'affichage à la place de « adulte 1 » et « enfant 2 »", () => {
+  const vm = require("node:vm");
+  const ctx = vm.createContext({ console });
+  for (const f of ["recipes.js", "foyer.js"]) vm.runInContext(lire(f), ctx, { filename: f });
+  const perso = vm.runInContext("personnaliserTexte", ctx);
+  const foyer = { adultes: [{ nom: "Léa", allergies: [] }, { nom: "", allergies: [] }], enfants: [{ nom: "Tom", age: 1, allergies: [] }, { nom: "", age: 9, allergies: [] }] };
+  assert.strictEqual(perso("Sans lait pour l'adulte 1 : le calcium vient des légumes.", foyer), "Sans lait pour Léa : le calcium vient des légumes.");
+  assert.strictEqual(perso("Pour l’enfant 1 (1 an) : pas de sel.", foyer), "Pour Tom (1 an) : pas de sel.");
+  assert.strictEqual(perso("Adulte 1 prépare la soupe, enfant 1 la goûte.", foyer), "Léa prépare la soupe, Tom la goûte.");
+  // Sans prénom, le texte reste tel quel ; les autres textes ne sont pas touchés.
+  assert.strictEqual(perso("Sans gluten pour l'adulte 2.", foyer), "Sans gluten pour l'adulte 2.");
+  assert.strictEqual(perso("Pour l'enfant 2 de 9 ans.", foyer), "Pour l'enfant 2 de 9 ans.");
+  assert.strictEqual(perso("Les adultes mangent tôt.", foyer), "Les adultes mangent tôt.");
+  assert.strictEqual(perso("Adulte 7 inconnu", foyer), "Adulte 7 inconnu");
+  // L'affichage utilise bien cette fonction partout où l'IA parle des personnes.
+  const js = lire("ia.js");
+  for (const motif of ["conseils.map(perso)", "r.etapes.map(perso)", "perso(r.adaptations)", "perso(a.raison)", "perso(t)"]) assert.ok(js.includes(motif), motif);
+});
