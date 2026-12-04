@@ -156,6 +156,32 @@ test("le coût réel d'une génération est journalisé, sans donnée personnell
   }
   const ligne = journal.find((l) => l.startsWith("Coût estimé"));
   assert.ok(ligne, "aucune ligne de coût");
-  assert.match(ligne, /0\.108 \$ \(1 appel\(s\) à l'IA, 4000 jetons en entrée, 10000 en sortie\)/);
+  assert.match(ligne, /0\.108 \$ \(1 appel\(s\) à l'IA, 4000 jetons en entrée, 10000 en sortie, durée \d+ s\)/);
   assert.ok(!/Léa|Tom|lait|gluten/.test(ligne), "le journal ne contient aucune donnée personnelle");
+});
+
+test("le niveau de réflexion de l'IA est réglable par TEMPO_EFFORT, avec « medium » par défaut", async () => {
+  const { definirClient, genererAvecClaude } = require("../server.js");
+  const plan = { recettes: [], courses: [], deroule: [], conseils_nutrition: [], checklist_semaine: [] };
+  async function effortUtilise(valeur) {
+    let vu = null;
+    definirClient({ messages: { async parse(d) { vu = d.output_config.effort; return { stop_reason: "end_turn", parsed_output: plan }; } } });
+    try {
+      await avecEnv({ TEMPO_EFFORT: valeur }, () => genererAvecClaude(entree));
+    } finally {
+      definirClient(null);
+    }
+    return vu;
+  }
+  assert.strictEqual(await effortUtilise(undefined), "medium");
+  assert.strictEqual(await effortUtilise("low"), "low");
+  assert.strictEqual(await effortUtilise("high"), "high");
+  assert.strictEqual(await effortUtilise("n'importe quoi"), "medium", "une valeur inconnue ne casse rien");
+});
+
+test("la consigne demande une réponse courte pour limiter l'attente et le coût", () => {
+  const src = fs.readFileSync(path.join(racine, "server.js"), "utf8");
+  assert.match(src, /Sois concis/);
+  assert.match(src, /25 tâches au plus/);
+  assert.match(src, /2 à 4 tâches courtes/);
 });

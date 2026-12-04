@@ -30,6 +30,7 @@ Dans **Settings > Environment Variables**, ajoute pour **Production et Preview**
 |---|---|---|
 | `ANTHROPIC_API_KEY` | ta clé `sk-ant-…` | appels à Claude |
 | `TEMPO_CODE_ACCES` | un code choisi, par ex. `maman-beta-2026` | protège ton crédit : seules les testeuses qui le connaissent peuvent générer |
+| `TEMPO_EFFORT` (facultatif) | `low`, `medium` (défaut) ou `high` | niveau de réflexion de l'IA : `low` va plus vite et coûte moins, à comparer sur la qualité des plans |
 
 Ne mets **jamais** la clé dans le code, dans GitHub ni dans une capture d'écran.
 
