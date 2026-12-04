@@ -78,6 +78,7 @@
     #options .options select { margin-top: 4px; }
     .pied { max-width: 760px; margin: 0 auto; padding: 8px 16px 32px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; }
     .pied a { color: var(--gris); }
+    .attente { text-align: center; margin: 10px 0 0; }
     .note { background: var(--accent-doux); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; margin: 8px 0 0; }
     .courses-barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-weight: 600; }
     .barre-progres { height: 8px; border-radius: 999px; background: var(--bord); overflow: hidden; margin-bottom: 8px; }
@@ -208,6 +209,7 @@
         </div>
 
         <button class="principal" id="btn-generer" type="submit">Générer mon plan</button>
+        <p class="discret attente" id="attente" aria-live="polite" hidden></p>
         <p class="erreur" id="erreur" role="alert" hidden></p>
         <p class="discret">Les allergènes sont donnés à titre d'aide : vérifiez toujours les étiquettes et le contenu des recettes.</p>
       </form>

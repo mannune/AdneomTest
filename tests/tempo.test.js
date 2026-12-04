@@ -90,3 +90,12 @@ test("les prénoms sont remis à l'affichage à la place de « adulte 1 » et «
   const js = lire("ia.js");
   for (const motif of ["conseils.map(perso)", "r.etapes.map(perso)", "perso(r.adaptations)", "perso(a.raison)", "perso(t)"]) assert.ok(js.includes(motif), motif);
 });
+
+test("l'attente est rassurante : compteur, étapes, écran maintenu allumé, rien ne reste affiché après", () => {
+  const js = lire("ia.js");
+  for (const motif of ["demarrerAttente(bouton)", "garderEcranAllume()", "navigator.wakeLock.request", "attente.arreter()", "verrou.release()", "Gardez l'écran allumé"]) {
+    assert.ok(js.includes(motif), motif);
+  }
+  assert.match(lire("index.html"), /id="attente"[^>]*hidden/);
+  assert.ok(!lire("foyer.js").includes("<h3>Qui mange ? Intolérances de chacun</h3>"), "titre en double");
+});

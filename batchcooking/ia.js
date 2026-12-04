@@ -560,6 +560,39 @@ function montrerErreur(message) {
   p.hidden = !message;
 }
 
+// Une génération dure environ une minute : un compteur et des messages d'étape rassurent (ils ne mesurent pas
+// l'avancement réel, ils indiquent seulement que ça travaille).
+const ETAPES_ATTENTE = [
+  "Je choisis des recettes adaptées à votre famille…",
+  "Je vérifie les intolérances de chacun…",
+  "Je prépare la liste de courses…",
+  "J'organise le planning de la semaine…",
+  "Dernières vérifications de sécurité…",
+];
+
+function demarrerAttente(bouton) {
+  const zone = document.getElementById("attente");
+  const debut = Date.now();
+  const afficher = () => {
+    const s = Math.round((Date.now() - debut) / 1000);
+    bouton.textContent = `Génération en cours… ${s} s`;
+    zone.textContent = `${ETAPES_ATTENTE[Math.min(Math.floor(s / 15), ETAPES_ATTENTE.length - 1)]} Gardez l'écran allumé : cela prend environ une minute.`;
+  };
+  zone.hidden = false;
+  afficher();
+  const minuteur = setInterval(afficher, 1000);
+  return { arreter() { clearInterval(minuteur); zone.hidden = true; zone.textContent = ""; } };
+}
+
+// Empêche l'écran de se mettre en veille pendant la génération (si le navigateur le permet).
+async function garderEcranAllume() {
+  try {
+    return "wakeLock" in navigator ? await navigator.wakeLock.request("screen") : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 async function generer(evenement) {
   evenement.preventDefault();
   montrerErreur("");
@@ -575,7 +608,8 @@ async function generer(evenement) {
 
   const bouton = document.getElementById("btn-generer");
   bouton.disabled = true;
-  bouton.textContent = "Génération en cours (jusqu'à 2 minutes)…";
+  const attente = demarrerAttente(bouton);
+  const verrou = await garderEcranAllume();
 
   try {
     const code = document.getElementById("code-acces").value.trim() || lire(CLE_CODE) || "";
@@ -612,6 +646,8 @@ async function generer(evenement) {
       ? "Impossible de joindre le serveur. Vérifiez votre connexion. En local, lancez « npm start » et ouvrez http://localhost:3000/."
       : e.message);
   } finally {
+    attente.arreter();
+    if (verrou) verrou.release().catch(() => {});
     bouton.disabled = false;
     bouton.textContent = "Générer mon plan";
   }

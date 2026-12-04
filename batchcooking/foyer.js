@@ -179,7 +179,7 @@ function monterFoyer(racine, foyerInitial, surChangement) {
     </div>
     <p class="discret" id="foyer-resume"></p>
     <p class="alerte" id="foyer-allergies-resume"></p>
-    <h3>Qui mange ? Intolérances de chacun</h3>
+    <h3>Intolérances de chacun</h3>
     <p class="discret">Les recettes proposées conviennent à toutes les personnes du foyer.</p>
     <div id="membres-foyer"></div>`;
 
