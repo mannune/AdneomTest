@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tempo Maman</title>
+  <meta name="theme-color" content="#e07a5f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --fond: #fdf8f4; --carte: #ffffff; --texte: #2d2a32; --accent: #e07a5f;
+      --accent-doux: #f4d9cf; --vert: #3d8b5f; --gris: #6b6670; --bord: #eadfd8; --erreur: #b3261e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fond: #1f1c22; --carte: #2a262e; --texte: #f3eef0; --accent: #f09a82;
+        --accent-doux: #3a2f2c; --vert: #6cc08f; --gris: #aaa3ad; --bord: #3d3740; --erreur: #f2b8b5;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--fond); color: var(--texte); line-height: 1.5; }
+    header { padding: 16px; background: var(--accent); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header a { color: #fff; font-size: 0.9rem; }
+    main { max-width: 760px; margin: 0 auto; padding: 16px; }
+    section.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    label { display: block; font-size: 0.9rem; margin: 12px 0 4px; color: var(--gris); }
+    input, select, textarea { width: 100%; padding: 12px; border: 1px solid var(--bord); border-radius: 8px;
+      background: var(--fond); color: var(--texte); font: inherit; }
+    textarea { min-height: 72px; resize: vertical; }
+    .etiquette { display: block; font-size: 0.9rem; margin: 12px 0 4px; color: var(--gris); }
+    details.menu { border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); }
+    details.menu summary { padding: 12px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 8px; }
+    details.menu summary::-webkit-details-marker { display: none; }
+    details.menu summary::after { content: "▾"; color: var(--gris); }
+    details.menu[open] summary::after { content: "▴"; }
+    details.menu .options { border-top: 1px solid var(--bord); padding: 8px 12px 12px; max-height: 50vh; overflow-y: auto; }
+    details.menu .options label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; color: var(--texte); }
+    details.menu .options input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+    details.menu .options label.autre { display: block; color: var(--gris); font-size: 0.9rem; padding-top: 12px; }
+    details.menu .options label.autre input { margin-top: 4px; }
+    .ajout { display: flex; gap: 8px; }
+    .ajout input { flex: 1; min-width: 0; }
+    .puces { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 10px 0 0; }
+    .puces li { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 999px;
+      background: var(--accent-doux); }
+    .puces button { border: none; background: transparent; color: var(--texte); width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; line-height: 1; }
+    .rapides { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rapides button { padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 999px; background: transparent; color: var(--texte); font-size: 0.9rem; }
+    .badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent-doux); font-size: 0.8rem; }
+    .alerte { color: var(--accent); font-weight: 600; }
+    button.petit { padding: 6px 10px; border: 1px solid var(--bord); border-radius: 8px; background: transparent; color: var(--texte); }
+    .compteur { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+    .stepper { display: flex; align-items: center; gap: 12px; }
+    .stepper output { min-width: 1.5em; text-align: center; font-size: 1.2rem; font-weight: 600; }
+    .stepper button { width: 44px; height: 44px; font-size: 1.3rem; }
+    .personne { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--fond); }
+    .personne label { margin-top: 8px; }
+    .alternatives { background: var(--accent-doux); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 0.92rem; }
+    .alternatives ul { margin: 6px 0; padding-left: 18px; }
+    .alternatives li { margin-bottom: 6px; }
+    .conseils { border: 1px solid var(--bord); border-left: 4px solid var(--vert); border-radius: 10px; padding: 4px 14px 10px; margin: 0 0 14px; }
+    .conseils ul { padding-left: 18px; margin: 6px 0; }
+    .conseils li { margin-bottom: 8px; font-size: 0.92rem; }
+    .niveau { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .niveau-facile { background: #d9f0e3; color: #1f5b3a; }
+    .niveau-moyen { background: #fdeccb; color: #7a5200; }
+    .niveau-difficile { background: #f9d6d2; color: #8c1d18; }
+    @media (prefers-color-scheme: dark) {
+      .niveau-facile { background: #1f3a2b; color: #a8e0c0; }
+      .niveau-moyen { background: #43361a; color: #f0d58a; }
+      .niveau-difficile { background: #4a2420; color: #f4b8b2; }
+    }
+    .controle { background: var(--accent-doux); border-radius: 10px; padding: 8px 12px; font-size: 0.85rem; margin: 0 0 12px; }
+    #options .options label { margin-top: 12px; color: var(--gris); display: block; }
+    #options .options select { margin-top: 4px; }
+    .pied { max-width: 760px; margin: 0 auto; padding: 8px 16px 32px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; }
+    .pied a { color: var(--gris); }
+    .attente { text-align: center; margin: 10px 0 0; }
+    .note { background: var(--accent-doux); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; margin: 8px 0 0; }
+    .courses-barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-weight: 600; }
+    .barre-progres { height: 8px; border-radius: 999px; background: var(--bord); overflow: hidden; margin-bottom: 8px; }
+    #barre-progres-remplie { height: 100%; width: 0; background: var(--vert); transition: width .2s; }
+    .rayon { margin-top: 14px; }
+    .rayon h3 { font-size: 0.95rem; margin: 0 0 4px; padding-bottom: 4px; border-bottom: 2px solid var(--accent-doux); }
+    ul.articles { list-style: none; margin: 0; padding: 0; }
+    label.article { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 4px; border-bottom: 1px solid var(--bord); color: var(--texte); cursor: pointer; font-size: 1rem; }
+    label.article input { width: 22px; height: 22px; flex: none; }
+    label.article .nom { flex: 1; }
+    label.article .qte { color: var(--gris); white-space: nowrap; font-size: 0.9rem; }
+    label.article input:checked ~ .nom, label.article input:checked ~ .qte { text-decoration: line-through; opacity: 0.5; }
+    .groupe { margin: 8px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; color: var(--gris); }
+
+    button { font: inherit; cursor: pointer; }
+    button.principal { width: 100%; margin-top: 16px; padding: 14px; border: none; border-radius: 10px;
+      background: var(--accent); color: #fff; font-size: 1rem; }
+    button.principal:disabled { opacity: 0.6; cursor: wait; }
+    button.secondaire { padding: 10px 14px; border: 1px solid var(--bord); border-radius: 10px;
+      background: transparent; color: var(--texte); }
+    .ligne { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .onglets { display: flex; gap: 6px; margin-bottom: 12px; }
+    .onglets button { flex: 1; padding: 12px 4px; border: 1px solid var(--bord); border-radius: 10px;
+      background: var(--carte); color: var(--texte); font-size: 0.95rem; }
+    .onglets button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .barre .ligne { flex-wrap: nowrap; }
+    .discret { color: var(--gris); font-size: 0.85rem; }
+    .erreur { color: var(--erreur); font-weight: 600; margin-top: 12px; }
+    .recette { border-top: 1px solid var(--bord); padding-top: 12px; margin-top: 12px; }
+    .recette:first-child { border-top: none; margin-top: 0; padding-top: 0; }
+    h2 { font-size: 1.1rem; margin: 0 0 8px; }
+    h3 { font-size: 1rem; margin: 0 0 4px; }
+    ul, ol { padding-left: 20px; margin: 6px 0; }
+    .minute { display: inline-block; min-width: 3.6em; margin-right: 4px; font-weight: 600; color: var(--accent); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tempo Maman</h1>
+    <a href="classique.html">Version sans IA</a>
+  </header>
+  <main>
+    <section class="carte">
+      <form id="formulaire" novalidate>
+        <span class="etiquette">1. Qui mange ? Adultes, enfants, âges et allergies de chacun</span>
+        <div id="foyer"></div>
+
+        <span class="etiquette" id="regime-etiquette">2. Préférences alimentaires (facultatif)</span>
+        <details class="menu" id="regime">
+          <summary id="regime-resume" aria-labelledby="regime-etiquette regime-resume">Aucun régime particulier</summary>
+          <div class="options">
+            <label><input type="checkbox" name="regime" value="végétarien (ni viande ni poisson)"> Végétarien</label>
+            <label><input type="checkbox" name="regime" value="végétalien (aucun produit animal)"> Végétalien</label>
+            <label><input type="checkbox" name="regime" value="sans porc"> Sans porc</label>
+            <label><input type="checkbox" name="regime" value="sans alcool"> Sans alcool</label>
+            <label class="autre">Autre précision (facultatif)
+              <input id="regime-autre" type="text" maxlength="80" placeholder="Ex : pas de piment">
+            </label>
+          </div>
+        </details>
+
+        <label for="temps">3. Temps disponible pour cuisiner</label>
+        <select id="temps" name="temps">
+          <option value="60">1 heure</option>
+          <option value="90">1 h 30</option>
+          <option value="120" selected>2 heures</option>
+          <option value="180">3 heures</option>
+        </select>
+
+        <span class="etiquette" id="frigo-etiquette">4. Ce que j'ai déjà (frigo, placard)</span>
+        <div class="ajout">
+          <input id="frigo-saisie" type="text" list="frigo-suggestions" maxlength="40" autocomplete="off"
+                 enterkeyhint="done" aria-labelledby="frigo-etiquette" placeholder="Ex : oignon">
+          <button class="secondaire" id="frigo-ajouter" type="button">Ajouter</button>
+        </div>
+        <datalist id="frigo-suggestions"></datalist>
+        <ul class="puces" id="frigo-puces" aria-live="polite"></ul>
+        <p class="discret" id="frigo-etat">Aucun ingrédient ajouté.</p>
+        <p class="groupe">Ajouts rapides</p>
+        <div class="rapides" id="frigo-rapides"></div>
+
+        <span class="etiquette" id="ustensiles-etiquette">5. Mes appareils et ustensiles</span>
+        <details class="menu" id="ustensiles">
+          <summary id="ustensiles-resume" aria-labelledby="ustensiles-etiquette ustensiles-resume">Plaques, Four</summary>
+          <div class="options">
+            <p class="discret">Cochez ce que vous avez : le plan et le déroulé s'adaptent (cuissons en parallèle, temps raccourcis).</p>
+            <label><input type="checkbox" name="ustensile" value="plaques" checked> Plaques de cuisson</label>
+            <label><input type="checkbox" name="ustensile" value="four" checked> Four</label>
+            <label><input type="checkbox" name="ustensile" value="micro_ondes"> Micro-ondes</label>
+            <label><input type="checkbox" name="ustensile" value="cocotte_minute"> Cocotte-minute</label>
+            <label><input type="checkbox" name="ustensile" value="mijoteuse"> Mijoteuse (cuisson lente)</label>
+            <label><input type="checkbox" name="ustensile" value="robot_cuiseur"> Robot cuiseur (Thermomix, Companion…)</label>
+            <label><input type="checkbox" name="ustensile" value="airfryer"> Friteuse à air (airfryer)</label>
+            <label><input type="checkbox" name="ustensile" value="cuiseur_vapeur"> Cuiseur vapeur</label>
+            <label><input type="checkbox" name="ustensile" value="cuiseur_riz"> Cuiseur à riz</label>
+            <label><input type="checkbox" name="ustensile" value="mixeur"> Mixeur plongeant ou blender</label>
+            <label><input type="checkbox" name="ustensile" value="robot_menager"> Robot ménager (hachoir, râpe)</label>
+            <label><input type="checkbox" name="ustensile" value="congelateur"> Congélateur</label>
+          </div>
+        </details>
+
+        <details class="menu" id="options">
+          <summary>Options (cuisine, difficulté)</summary>
+          <div class="options">
+        <label for="cuisine">Cuisine souhaitée</label>
+        <select id="cuisine" name="cuisine">
+          <option value="libre">Au choix</option>
+          <option value="francaise">Française</option>
+          <option value="tunisienne">Tunisienne</option>
+          <option value="italienne">Italienne</option>
+          <option value="moyen-orient">Moyen-Orient</option>
+        </select>
+
+        <label for="difficulte">Difficulté des recettes</label>
+        <select id="difficulte" name="difficulte">
+          <option value="difficile" selected>Peu importe</option>
+          <option value="moyen">Faciles et moyennes</option>
+          <option value="facile">Faciles seulement</option>
+        </select>
+          </div>
+        </details>
+
+        <div id="bloc-code" hidden>
+          <label for="code-acces">Code d'accès bêta</label>
+          <input id="code-acces" type="text" autocomplete="off" placeholder="Code reçu de l'équipe">
+        </div>
+
+        <button class="principal" id="btn-generer" type="submit">Générer mon plan</button>
+        <p class="discret attente" id="attente" aria-live="polite" hidden></p>
+        <p class="erreur" id="erreur" role="alert" hidden></p>
+        <p class="discret">Les allergènes sont donnés à titre d'aide : vérifiez toujours les étiquettes et le contenu des recettes.</p>
+      </form>
+    </section>
+
+    <section id="resultat" hidden>
+      <div class="onglets" role="tablist" aria-label="Résultat">
+        <button role="tab" id="tab-menus" data-onglet="menus" aria-selected="true">Menus</button>
+        <button role="tab" id="tab-courses" data-onglet="courses" aria-selected="false">Courses</button>
+        <button role="tab" id="tab-checklist" data-onglet="checklist" aria-selected="false">Checklist</button>
+      </div>
+      <div class="carte">
+        <div class="barre">
+          <span class="discret" id="date-resultat"></span>
+          <div class="ligne">
+            <button class="secondaire" id="btn-copier" type="button">Copier</button>
+            <button class="secondaire" id="btn-effacer" type="button">Effacer</button>
+          </div>
+        </div>
+        <div id="contenu" role="tabpanel"></div>
+      </div>
+    </section>
+  </main>
+  <footer class="pied">
+    <a id="lien-avis" href="#" target="_blank" rel="noopener" hidden>Donner mon avis</a>
+    <a href="confidentialite.html">Vie privée et limites</a>
+  </footer>
+  <script src="config.js"></script>
+  <script src="recipes.js"></script>
+  <script src="foyer.js"></script>
+  <script src="ia.js"></script>
+</body>
+</html>

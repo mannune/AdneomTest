@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vie privée · Tempo Maman</title>
+  <meta name="theme-color" content="#e07a5f">
+  <style>
+    :root { --fond: #fdf8f4; --texte: #2d2a32; --accent: #e07a5f; --gris: #6b6670; --bord: #eadfd8; }
+    @media (prefers-color-scheme: dark) { :root { --fond: #1f1c22; --texte: #f3eef0; --accent: #f09a82; --gris: #aaa3ad; --bord: #3d3740; } }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); line-height: 1.6; }
+    header { background: var(--accent); color: #fff; padding: 16px; }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    main { max-width: 720px; margin: 0 auto; padding: 16px 16px 40px; }
+    h2 { font-size: 1.05rem; margin-top: 24px; }
+    a { color: var(--accent); }
+    .discret { color: var(--gris); font-size: 0.9rem; }
+    .alerte { border-left: 4px solid var(--accent); padding: 4px 12px; background: var(--bord); border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header><h1>Vie privée et limites de Tempo Maman</h1></header>
+  <main>
+    <p><a href="./">← Retour à Tempo Maman</a></p>
+    <p class="discret">Tempo Maman est une application en version bêta. Cette page explique simplement ce qu'elle fait de vos informations.</p>
+
+    <h2>Ce qui reste sur votre téléphone</h2>
+    <p>Votre foyer (prénoms, âges, intolérances), vos préférences, vos ingrédients, le dernier plan généré et les cases que vous cochez sont enregistrés <strong>uniquement dans votre navigateur</strong> (<code>localStorage</code>). Il n'y a ni compte, ni base de données. Vous pouvez tout effacer avec le bouton « Effacer » ou en supprimant les données du site dans les réglages de votre navigateur.</p>
+
+    <h2>Ce qui est envoyé quand vous générez un plan</h2>
+    <p>Sont envoyés à notre serveur, puis à l'API d'Anthropic (le fournisseur de l'IA Claude) pour produire le plan : <strong>les âges, les intolérances et allergies, le régime, la cuisine, le temps disponible, les ingrédients que vous avez, les appareils et la difficulté souhaitée</strong>.</p>
+    <p><strong>Les prénoms ne sont jamais envoyés.</strong> Évitez d'écrire des informations personnelles dans les champs libres (« Autre précision », ingrédients).</p>
+    <p>Comme pour tout site, l'hébergeur et le fournisseur de l'IA voient techniquement l'adresse IP de la connexion et peuvent conserver des journaux techniques. Les demandes ne sont pas enregistrées par l'application.</p>
+
+    <h2>Pas de suivi</h2>
+    <p>Pas de cookies publicitaires, pas de statistiques de fréquentation, pas de revente de données.</p>
+
+    <h2>Allergies : ce que l'application ne garantit pas</h2>
+    <p class="alerte"><strong>Tempo Maman est une aide, pas un avis médical.</strong> Les recettes sont générées par une IA, puis relues par un contrôle automatique qui cherche les allergènes que vous avez indiqués. Ce contrôle ne remplace <strong>ni la lecture des étiquettes</strong>, ni les consignes de votre médecin ou allergologue. En cas d'allergie sévère, vérifiez toujours chaque ingrédient vous-même.</p>
+    <p>Les conseils de nutrition sont généraux. Pour un enfant, un régime strict ou une allergie diagnostiquée, parlez-en à un professionnel de santé.</p>
+
+    <h2>Une question, une demande</h2>
+    <p>Contact : <a href="mailto:tempo.maman.contact@gmail.com">tempo.maman.contact@gmail.com</a></p>
+    <p class="discret">Dernière mise à jour : 5 décembre 2026 (version bêta).</p>
+  </main>
+</body>
+</html>
