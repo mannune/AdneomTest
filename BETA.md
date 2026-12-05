@@ -9,7 +9,7 @@ Objectif : faire essayer Tempo Maman à de vraies mamans, puis lister les améli
 - [ ] L'app est en ligne (`DEPLOIEMENT.md`) et le code d'accès bêta est défini.
 - [ ] Une **limite de dépense** est réglée dans la console Anthropic.
 - [ ] Le **formulaire de retours** est créé (Google Forms ou Tally, voir section 6) et son adresse `https://…` est renseignée dans `batchcooking/config.js` (`avisUrl`) : le lien « Donner mon avis » apparaît alors dans l'app.
-- [ ] La page `confidentialite.html` contient une **adresse de contact** (remplace « [à compléter] »).
+- [x] La page `confidentialite.html` contient l'adresse de contact `tempo.maman.contact@gmail.com` : **vérifie que cette boîte existe et que tu la relèves**.
 - [ ] Tu as testé toi-même un plan complet sur ton téléphone, avec une allergie.
 
 ## 2. Qui inviter, et dans quel ordre

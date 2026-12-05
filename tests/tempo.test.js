@@ -99,3 +99,9 @@ test("l'attente est rassurante : compteur, étapes, écran maintenu allumé, rie
   assert.match(lire("index.html"), /id="attente"[^>]*hidden/);
   assert.ok(!lire("foyer.js").includes("<h3>Qui mange ? Intolérances de chacun</h3>"), "titre en double");
 });
+
+test("la page vie privée a une vraie adresse de contact, sans trou à compléter", () => {
+  const p = lire("confidentialite.html");
+  assert.ok(p.includes('href="mailto:tempo.maman.contact@gmail.com"'));
+  assert.ok(!p.includes("[à compléter"), "il reste un champ à compléter");
+});
