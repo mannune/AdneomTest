@@ -94,6 +94,11 @@
     .puce-choix[aria-pressed="true"]::before { content: "✓ "; color: var(--vert); }
     .personne { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--fond); }
     .personne label { margin-top: 8px; }
+    details.personne > summary.entete-personne { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 24px; }
+    details.personne > summary.entete-personne::-webkit-details-marker { display: none; }
+    details.personne > summary.entete-personne::after { content: "▾"; opacity: .6; }
+    details.personne[open] > summary.entete-personne::after { content: "▴"; }
+    details.personne > summary .discret { flex: 1; text-align: right; margin: 0; font-size: 0.85rem; }
     details.menu { border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); margin-top: 10px; }
     details.menu summary { padding: 12px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 8px; }
     details.menu summary::-webkit-details-marker { display: none; }

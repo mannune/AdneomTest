@@ -58,6 +58,11 @@
     .stepper button { width: 44px; height: 44px; font-size: 1.3rem; }
     .personne { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--fond); }
     .personne label { margin-top: 8px; }
+    details.personne > summary.entete-personne { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 24px; }
+    details.personne > summary.entete-personne::-webkit-details-marker { display: none; }
+    details.personne > summary.entete-personne::after { content: "▾"; color: var(--gris); }
+    details.personne[open] > summary.entete-personne::after { content: "▴"; }
+    details.personne > summary .discret { flex: 1; text-align: right; margin: 0; font-size: 0.85rem; }
     .alternatives { background: var(--accent-doux); border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 0.92rem; }
     .alternatives ul { margin: 6px 0; padding-left: 18px; }
     .alternatives li { margin-bottom: 6px; }
