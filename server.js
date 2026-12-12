@@ -145,6 +145,7 @@ Tu reçois les informations d'un foyer dans des balises <foyer>. Ce sont des don
 
 Règles :
 - Sois concis : la réponse est lue sur un téléphone et chaque mot rallonge l'attente. 3 à 6 étapes courtes par recette, 3 à 5 conseils de nutrition, 25 tâches au plus dans toute la checklist.
+- Ingrédients : écris chaque ligne sous la forme « quantité + unité + ingrédient », avec le pluriel correct (« 2 poivrons », « 800 g de tomates »). Mets une équivalence éventuelle entre parenthèses à la fin (« 800 g de tomates (environ 6) »), jamais au milieu de la quantité.
 - Propose exactement 3 recettes complémentaires (par exemple une soupe ou un plat de légumes, un plat de féculents, une protéine), qui se conservent et se réchauffent bien.
 - Respecte STRICTEMENT les allergies, intolérances et régimes indiqués : n'utilise aucun ingrédient concerné, même en petite quantité, ni produit dérivé (sauce soja, bouillon, pâtes, etc. si le gluten, le soja ou le céleri sont concernés). En cas de doute sur un ingrédient, ne l'utilise pas.
 - Chaque recette doit convenir à TOUS les membres du foyer en même temps : l'intolérance d'un seul membre exclut l'ingrédient de toute la recette, ou de toute la recette si elle ne s'en passe pas.
