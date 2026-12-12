@@ -38,6 +38,10 @@ Profil idéal : au moins 2 foyers avec un enfant de moins de 3 ans, au moins 2 f
 
 À faire après publication : réponds à chaque commentaire, remercie, et note le nombre d'inscrites.
 
+### Réponse à un post du type « j'en ai marre des pâtes, des soupes et des tartes »
+
+> Je teste justement une petite appli gratuite avec un menu « Je n'en peux plus de… » : tu coches pâtes, soupes, tartes (ou autre chose) et ils ne sont plus proposés. Elle prépare aussi le planning de cuisine et la liste de courses selon l'âge des enfants et les allergies. Si ça te dit de l'essayer, écris-moi en privé.
+
 ### Idées de contenus Instagram (premiers posts)
 
 1. **Avant / après** : « Ma semaine de repas en 2 h de cuisine » (capture du plan + du rétroplanning).

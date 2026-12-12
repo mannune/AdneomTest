@@ -462,6 +462,20 @@ function composerRegime() {
   return parties.join(". ");
 }
 
+function casesLassitude() {
+  return [...document.querySelectorAll('input[name="lassitude"]')];
+}
+
+function majResumeLassitude() {
+  const choix = casesLassitude().filter((c) => c.checked).map((c) => c.parentElement.textContent.trim());
+  const autre = document.getElementById("lassitude-autre").value.trim();
+  const tous = autre ? [...choix, autre] : choix;
+  const resume = document.getElementById("lassitude-resume");
+  if (tous.length === 0) resume.textContent = "Rien de particulier";
+  else if (tous.length <= 2) resume.textContent = tous.join(", ");
+  else resume.textContent = `${tous.slice(0, 2).join(", ")} +${tous.length - 2}`;
+}
+
 function majResumeRegime() {
   const choix = casesRegime().filter((c) => c.checked).map((c) => c.parentElement.textContent.trim());
   const autre = document.getElementById("regime-autre").value.trim();
@@ -530,6 +544,8 @@ function lireFormulaire() {
     frigo: frigo.join(", "),
     ustensiles: casesUstensiles().filter((c) => c.checked).map((c) => c.value),
     difficulte_max: f.difficulte.value,
+    lassitude: casesLassitude().filter((c) => c.checked).map((c) => c.value),
+    lassitude_autre: document.getElementById("lassitude-autre").value.trim(),
   };
 }
 
@@ -548,6 +564,9 @@ function restaurerFormulaire() {
   for (const c of casesRegime()) c.checked = choix.includes(c.value);
   if (typeof valeurs.regimeAutre === "string") document.getElementById("regime-autre").value = valeurs.regimeAutre;
   majResumeRegime();
+  if (Array.isArray(valeurs.lassitude)) for (const c of casesLassitude()) c.checked = valeurs.lassitude.includes(c.value);
+  if (typeof valeurs.lassitude_autre === "string") document.getElementById("lassitude-autre").value = valeurs.lassitude_autre;
+  majResumeLassitude();
   if (Array.isArray(valeurs.ustensiles)) {
     for (const c of casesUstensiles()) c.checked = valeurs.ustensiles.includes(c.value);
   }
@@ -695,6 +714,8 @@ function init() {
   for (const c of casesRegime()) c.addEventListener("change", majResumeRegime);
   for (const c of casesUstensiles()) c.addEventListener("change", majResumeUstensiles);
   document.getElementById("regime-autre").addEventListener("input", majResumeRegime);
+  for (const c of casesLassitude()) c.addEventListener("change", majResumeLassitude);
+  document.getElementById("lassitude-autre").addEventListener("input", majResumeLassitude);
   // Ferme la liste déroulante quand on clique ailleurs.
   document.addEventListener("click", (e) => {
     for (const menu of document.querySelectorAll("details.menu")) {

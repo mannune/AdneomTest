@@ -142,6 +142,27 @@
           </div>
         </details>
 
+        <span class="etiquette" id="lassitude-etiquette">Je n'en peux plus de… (facultatif)</span>
+        <details class="menu" id="lassitude">
+          <summary id="lassitude-resume" aria-labelledby="lassitude-etiquette lassitude-resume">Rien de particulier</summary>
+          <div class="options">
+            <p class="discret">Cochez les plats dont votre famille est lassée : ils ne seront pas proposés.</p>
+            <label><input type="checkbox" name="lassitude" value="pates"> Les pâtes</label>
+            <label><input type="checkbox" name="lassitude" value="soupes"> Les soupes et veloutés</label>
+            <label><input type="checkbox" name="lassitude" value="tartes"> Les tartes et quiches</label>
+            <label><input type="checkbox" name="lassitude" value="gratins"> Les gratins</label>
+            <label><input type="checkbox" name="lassitude" value="riz"> Le riz</label>
+            <label><input type="checkbox" name="lassitude" value="salades"> Les salades</label>
+            <label><input type="checkbox" name="lassitude" value="poulet"> Le poulet</label>
+            <label><input type="checkbox" name="lassitude" value="poisson"> Le poisson</label>
+            <label><input type="checkbox" name="lassitude" value="oeufs"> Les plats aux œufs</label>
+            <label><input type="checkbox" name="lassitude" value="legumineuses"> Les lentilles et pois chiches</label>
+            <label class="autre">Autre (facultatif)
+              <input id="lassitude-autre" type="text" maxlength="80" placeholder="Ex : les croquettes de poisson">
+            </label>
+          </div>
+        </details>
+
         <label for="temps">3. Temps disponible pour cuisiner</label>
         <select id="temps" name="temps">
           <option value="60">1 heure</option>

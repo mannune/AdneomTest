@@ -92,6 +92,27 @@ const REGLES_REGIMES = {
   "sans alcool": { motif: /sans alcool/, mots: mots("vin|vins|biere|rhum|whisky|cognac|vodka|liqueur|marsala|madere|porto|calvados|kirsch|armagnac|champagne|cidre|alcool|eau de vie|pastis|amaretto|sake|mirin"), retirer: [/\bsans alcool\b/g, /\bvinaigre\b/g, /\bvin(?:aigre)?s? sans alcool\b/g] },
 };
 
+// Plats dont la famille est lassée (champ « Je n'en peux plus de… »). Ce n'est pas un risque de santé mais un
+// défaut de qualité : le plan est tout de même renvoyé à l'IA pour correction.
+const REGLES_LASSITUDE = {
+  pates: { libelle: "les pâtes", mots: mots("pates?|spaghettis?|tagliatelles?|penne|macaronis?|lasagnes?|ravioli|raviolis|gnocchis?|nouilles?|vermicelles?|makarouna|fusilli|coquillettes?|tortellini"), retirer: [/\bpates? (?:de|d) (?:fruits?|amandes?)\b/g, /\bpate (?:brisee|feuilletee|sablee|a tarte|a pizza)\b/g] },
+  soupes: { libelle: "les soupes et veloutés", mots: mots("soupes?|veloutes?|potages?|chorba|minestrone|shorbat|gaspacho|bouillons?"), retirer: [/\bbouillons? (?:de|d) (?:legumes?|boeuf|volaille|poulet)\b/g] },
+  tartes: { libelle: "les tartes et quiches", mots: mots("tartes?|quiches?|tourtes?|pate brisee|pate feuilletee|pate sablee|pate a tarte"), retirer: [/\btarte au sucre\b/g] },
+  gratins: { libelle: "les gratins", mots: mots("gratins?|gratinee?s?|parmentier"), retirer: [] },
+  riz: { libelle: "le riz", mots: mots("riz|risotto|riz basmati|pilaf"), retirer: [/\bpapier de riz\b/g, /\bfarine de riz\b/g, /\bnouilles de riz\b/g, /\bpates de riz\b/g, /\bfeuilles de riz\b/g, /\bvermicelles de riz\b/g, /\bboisson de riz\b/g, /\bcreme de riz\b/g] },
+  salades: { libelle: "les salades", mots: mots("salades?|taboules?"), retirer: [/\bsalade verte\b/g] },
+  poulet: { libelle: "le poulet", mots: mots("poulets?|volailles?|dindes?"), retirer: [] },
+  poisson: { libelle: "le poisson", mots: mots("poissons?|saumon|thon|cabillaud|colin|merlu|morue|sardines?|maquereau|truite|crevettes?"), retirer: [] },
+  oeufs: { libelle: "les plats aux œufs", mots: mots("oeufs?|omelettes?|frittata|tortilla|shakshouka|chakchouka|quiches?"), retirer: [/\bsans oeufs?\b/g] },
+  legumineuses: { libelle: "les lentilles et pois chiches", mots: mots("lentilles?|pois chiches?|haricots (?:rouges?|blancs?|secs?)|feves?|dahl|houmous"), retirer: [] },
+};
+
+function motLassitude(texte, cle) {
+  const regle = REGLES_LASSITUDE[cle];
+  const m = nettoyer(texte, regle.retirer).match(regle.mots);
+  return m ? m[0] : null;
+}
+
 function nettoyer(texte, regles) {
   let t = normaliser(texte);
   for (const r of regles) t = t.replace(r, " ");
@@ -130,6 +151,7 @@ function verifierPlan(resultat, entree) {
   const regimeTexte = normaliser(entree.regime || "");
   const regimes = Object.entries(REGLES_REGIMES).filter(([, r]) => r.motif.test(regimeTexte)).map(([nom]) => nom);
   const bebeSansMiel = membres.some((m) => m.age < 1);
+  const lassitudes = (entree.lassitude || []).filter((k) => k in REGLES_LASSITUDE);
 
   function controler(recette, zone, texte) {
     if (!texte || !String(texte).trim()) return;
@@ -141,6 +163,13 @@ function verifierPlan(resultat, entree) {
     for (const regime of regimes) {
       const mot = motsInterditsRegime(texte, regime);
       if (mot) problemes.push({ recette, zone, texte: String(texte), motif: regime, mot, type: "regime", membres: [] });
+    }
+    // « Je n'en peux plus de… » : on ne contrôle pas les étapes (elles citent des techniques, pas des plats).
+    if (zone !== "étapes") {
+      for (const cle of lassitudes) {
+        const mot = motLassitude(texte, cle);
+        if (mot) problemes.push({ recette, zone, texte: String(texte), motif: cle, mot, type: "lassitude", membres: [] });
+      }
     }
     if (bebeSansMiel && /\bmiel\b/.test(normaliser(texte))) {
       problemes.push({ recette, zone, texte: String(texte), motif: "miel", mot: "miel", type: "age", membres: membres.filter((m) => m.age < 1).map((m) => m.etiquette) });
@@ -165,6 +194,7 @@ function verifierPlan(resultat, entree) {
 function decrireProbleme(p) {
   const ou = p.recette ? `recette « ${p.recette} », ${p.zone}` : p.zone === "checklist" ? "checklist de la semaine" : "liste de courses";
   if (p.type === "allergie") return `${ou} : « ${p.texte} » contient du ${LIBELLES_ALLERGENES[p.motif]} (« ${p.mot} »), allergène de ${p.membres.join(", ")}`;
+  if (p.type === "lassitude") return `${ou} : « ${p.texte} » (« ${p.mot} ») : la famille ne veut plus de ${REGLES_LASSITUDE[p.motif].libelle}`;
   if (p.type === "age") return `${ou} : « ${p.texte} » contient du miel, interdit avant 1 an (${p.membres.join(", ")})`;
   return `${ou} : « ${p.texte} » ne respecte pas le régime « ${p.motif} » (« ${p.mot} »)`;
 }
@@ -189,5 +219,5 @@ function resumeControle(resultat, corrections) {
 
 module.exports = {
   MAX_CORRECTIONS, normaliser, allergenesDansTexte, motsInterditsRegime, verifierPlan, decrireProbleme,
-  texteCorrection, resumeControle, REGLES_ALLERGENES, REGLES_REGIMES,
+  texteCorrection, resumeControle, REGLES_ALLERGENES, REGLES_REGIMES, REGLES_LASSITUDE, motLassitude,
 };

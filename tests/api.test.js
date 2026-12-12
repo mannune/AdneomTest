@@ -44,6 +44,8 @@ test("une demande valide renvoie le résultat du générateur", async () => {
     // Le serveur transmet la demande telle quelle, à une exception près : les prénoms sont retirés.
     const attendu = JSON.parse(JSON.stringify(entreeValide));
     for (const m of [...attendu.foyer.adultes, ...attendu.foyer.enfants]) m.nom = "";
+    attendu.lassitude = [];
+    attendu.lassitude_autre = "";
     assert.deepStrictEqual(recu, attendu);
   });
 });
