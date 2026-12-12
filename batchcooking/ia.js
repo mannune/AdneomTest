@@ -393,6 +393,8 @@ function afficherFrigo() {
       bouton.addEventListener("click", () => ajouterIngredients(nom));
       return bouton;
     }));
+  // Plus rien à proposer : on masque aussi le titre, pour ne pas laisser « AJOUTS RAPIDES » seul.
+  document.getElementById("frigo-rapides-titre").hidden = rapides.children.length === 0;
 }
 
 // Accepte un ou plusieurs ingrédients séparés par des virgules ou des retours à la ligne.

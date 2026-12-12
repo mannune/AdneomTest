@@ -128,3 +128,8 @@ test("le texte blanc sur l'en-tête, le bouton principal et l'onglet actif est l
   // Et l'ancien accent clair du mode sombre n'est plus jamais derrière du texte blanc.
   assert.ok(contraste("#ffffff", "#f09a82") < 4.5, "le rappel de pourquoi : blanc sur #f09a82 était illisible");
 });
+
+test("le titre « Ajouts rapides » disparaît quand tous les ingrédients proposés sont déjà ajoutés", () => {
+  assert.match(lire("index.html"), /id="frigo-rapides-titre"/);
+  assert.match(lire("ia.js"), /frigo-rapides-titre"\)\.hidden = rapides\.children\.length === 0/);
+});
