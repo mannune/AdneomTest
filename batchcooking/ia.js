@@ -625,7 +625,9 @@ async function generer(evenement) {
       supprimer(CLE_CODE);
       document.getElementById("bloc-code").hidden = false;
       document.getElementById("code-acces").focus();
-      throw new Error("Entrez le code d'accès bêta que vous avez reçu, puis relancez la génération.");
+      throw new Error(corps && corps.expire
+        ? corps.erreur
+        : "Entrez votre code d'accès, puis relancez la génération.");
     }
     if (!reponse.ok) {
       throw new Error((corps && corps.erreur) || `Erreur du serveur (${reponse.status}).`);
@@ -662,10 +664,18 @@ function resultatValide(r) {
 // Lien « Donner mon avis » : affiché seulement si une adresse est renseignée dans config.js.
 function initAvis() {
   const url = window.TEMPO && window.TEMPO.avisUrl;
-  if (!/^https:\/\//.test(url || "")) return;
-  const lien = document.getElementById("lien-avis");
-  lien.href = url;
-  lien.hidden = false;
+  if (/^https:\/\//.test(url || "")) {
+    const lien = document.getElementById("lien-avis");
+    lien.href = url;
+    lien.hidden = false;
+  }
+  // Bouton d'achat du pack : seulement si un lien de paiement https est renseigné dans config.js.
+  const paiement = window.TEMPO && window.TEMPO.lienPaiement;
+  if (/^https:\/\//.test(paiement || "")) {
+    const lien = document.getElementById("lien-paiement");
+    lien.href = paiement;
+    lien.hidden = false;
+  }
 }
 
 function init() {

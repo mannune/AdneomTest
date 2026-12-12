@@ -8,6 +8,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { z } = require("zod");
+const { verifierCode, formaterDate, egaux } = require("./acces.js");
 const { MAX_CORRECTIONS, normaliser, verifierPlan, texteCorrection, resumeControle } = require("./securite.js");
 
 const RACINE = path.join(__dirname, "batchcooking");
@@ -337,13 +338,33 @@ class ErreurService extends Error {
 
 // ---------- Accès et traitement d'une demande (partagés par le serveur local et la fonction Vercel) ----------
 
-// Code d'accès optionnel (variable TEMPO_CODE_ACCES) : protège ton crédit API pendant la bêta.
+// Accès à l'application. Deux sortes de codes :
+//   - TEMPO_CODE_ACCES : un code fixe (bêta fermée, équipe) ;
+//   - TEMPO_SECRET     : permet de vérifier les codes signés à date d'expiration (essai et packs, voir acces.js).
+// Sans aucune des deux variables, l'accès est libre (développement local).
+function evaluerAcces(valeur, maintenant = new Date()) {
+  const fixe = process.env.TEMPO_CODE_ACCES;
+  const secret = process.env.TEMPO_SECRET;
+  if (!fixe && !secret) return { ok: true, type: "libre" };
+  const saisi = String(valeur || "");
+  if (fixe && egaux(saisi, fixe)) return { ok: true, type: "beta" };
+  if (secret) {
+    const r = verifierCode(saisi, secret, maintenant);
+    if (r.ok) return { ok: true, type: r.type, expire: r.expire };
+    if (r.raison === "expire") return { ok: false, raison: "expire", expire: r.expire };
+  }
+  return { ok: false, raison: saisi ? "invalide" : "absent" };
+}
+
 function controlerAcces(valeur) {
-  const attendu = process.env.TEMPO_CODE_ACCES;
-  if (!attendu) return true;
-  const a = Buffer.from(String(valeur || ""));
-  const b = Buffer.from(attendu);
-  return a.length === b.length && require("node:crypto").timingSafeEqual(a, b);
+  return evaluerAcces(valeur).ok;
+}
+
+// Réponse envoyée quand l'accès est refusé (jamais le code attendu).
+function reponseRefusAcces(acces) {
+  return acces.raison === "expire"
+    ? { erreur: `Votre code d'accès a expiré le ${formaterDate(acces.expire)}. Pour continuer, il faut un nouveau code.`, code_requis: true, expire: true }
+    : { erreur: "Code d'accès requis ou incorrect.", code_requis: true };
 }
 
 function appelerParDefaut() {
@@ -407,9 +428,9 @@ function lireCorps(req) {
 }
 
 async function gererGenerate(req, res, appeler) {
-  if (!controlerAcces(req.headers["x-code-acces"])) {
-    return repondreJson(res, 401, { erreur: "Code d'accès requis ou incorrect.", code_requis: true });
-  }
+  const acces = evaluerAcces(req.headers["x-code-acces"]);
+  if (!acces.ok) return repondreJson(res, 401, reponseRefusAcces(acces));
+  console.log(`Accès accepté (${acces.type})`);
   const type = req.headers["content-type"] || "";
   if (!type.includes("application/json")) {
     return repondreJson(res, 415, { erreur: "Le contenu doit être au format JSON." });
@@ -495,7 +516,7 @@ function definirClient(c) {
   client = c;
 }
 
-module.exports = { estimerCout, PRIX_PAR_MILLION, creerServeur, traiterDemande, controlerAcces, appelerParDefaut, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
+module.exports = { evaluerAcces, reponseRefusAcces, estimerCout, PRIX_PAR_MILLION, creerServeur, traiterDemande, controlerAcces, appelerParDefaut, genererSecurise, genererAvecClaude, definirClient, NIVEAUX_DIFFICULTE, USTENSILES, ALLERGENES, RAYONS_NOMS, groupeAge, FACTEUR_PORTION, decrireFoyer, EntreeSchema, ResultatSchema, construireMessage, MODELE };
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 3000;

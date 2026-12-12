@@ -2,9 +2,10 @@
 // Même logique que le serveur local (server.js) : validation, prénoms retirés, appel à Claude, contrôle de sécurité.
 // Variables d'environnement à définir sur Vercel :
 //   ANTHROPIC_API_KEY   clé API Anthropic (jamais dans le code)
-//   TEMPO_CODE_ACCES    code d'accès bêta demandé aux testeuses (facultatif mais recommandé)
+//   TEMPO_CODE_ACCES    code fixe de la bêta fermée (facultatif)
+//   TEMPO_SECRET        secret (16 caractères au moins) pour les codes d'essai et de pack à date d'expiration
 
-const { traiterDemande, controlerAcces } = require("../server.js");
+const { traiterDemande, evaluerAcces, reponseRefusAcces } = require("../server.js");
 
 // Temps total accordé à une génération (corrections comprises), un peu sous la durée maximale de la fonction.
 const BUDGET_MS = 270_000;
@@ -15,9 +16,9 @@ module.exports = async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ erreur: "Méthode non autorisée." });
   }
-  if (!controlerAcces(req.headers["x-code-acces"])) {
-    return res.status(401).json({ erreur: "Code d'accès requis ou incorrect.", code_requis: true });
-  }
+  const acces = evaluerAcces(req.headers["x-code-acces"]);
+  if (!acces.ok) return res.status(401).json(reponseRefusAcces(acces));
+  console.log(`Accès accepté (${acces.type})`);
   let corps = req.body;
   if (typeof corps === "string") {
     try {
