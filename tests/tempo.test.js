@@ -105,3 +105,26 @@ test("la page vie privée a une vraie adresse de contact, sans trou à compléte
   assert.ok(p.includes('href="mailto:tempo.maman.contact@gmail.com"'));
   assert.ok(!p.includes("[à compléter"), "il reste un champ à compléter");
 });
+
+// Contraste WCAG entre deux couleurs hexadécimales.
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contraste(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+test("le texte blanc sur l'en-tête, le bouton principal et l'onglet actif est lisible (contraste WCAG AA)", () => {
+  const html = lire("index.html");
+  const fort = /--accent-fort: (#[0-9a-f]{6})/i.exec(html)[1];
+  assert.ok(contraste("#ffffff", fort) >= 4.5, `contraste ${contraste("#ffffff", fort).toFixed(2)} avec ${fort}`);
+  // Les trois éléments utilisent bien cette couleur plus foncée, en clair comme en sombre.
+  assert.match(html, /header \{[^}]*background: var\(--accent-fort\); color: #fff/);
+  assert.match(html, /button\.principal \{[^}]*background: var\(--accent-fort\)/);
+  assert.match(html, /\.onglets button\[aria-selected="true"\] \{ background: var\(--accent-fort\)/);
+  // Et l'ancien accent clair du mode sombre n'est plus jamais derrière du texte blanc.
+  assert.ok(contraste("#ffffff", "#f09a82") < 4.5, "le rappel de pourquoi : blanc sur #f09a82 était illisible");
+});

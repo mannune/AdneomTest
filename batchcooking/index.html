@@ -9,7 +9,7 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <style>
     :root {
-      --fond: #fdf8f4; --carte: #ffffff; --texte: #2d2a32; --accent: #e07a5f;
+      --fond: #fdf8f4; --carte: #ffffff; --texte: #2d2a32; --accent: #e07a5f; --accent-fort: #bf5035;
       --accent-doux: #f4d9cf; --vert: #3d8b5f; --gris: #6b6670; --bord: #eadfd8; --erreur: #b3261e;
     }
     @media (prefers-color-scheme: dark) {
@@ -21,7 +21,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: var(--fond); color: var(--texte); line-height: 1.5; }
-    header { padding: 16px; background: var(--accent); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    header { padding: 16px; background: var(--accent-fort); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     header h1 { margin: 0; font-size: 1.2rem; }
     header a { color: #fff; font-size: 0.9rem; }
     main { max-width: 760px; margin: 0 auto; padding: 16px; }
@@ -95,7 +95,7 @@
 
     button { font: inherit; cursor: pointer; }
     button.principal { width: 100%; margin-top: 16px; padding: 14px; border: none; border-radius: 10px;
-      background: var(--accent); color: #fff; font-size: 1rem; }
+      background: var(--accent-fort); color: #fff; font-size: 1rem; }
     button.principal:disabled { opacity: 0.6; cursor: wait; }
     button.secondaire { padding: 10px 14px; border: 1px solid var(--bord); border-radius: 10px;
       background: transparent; color: var(--texte); }
@@ -103,7 +103,7 @@
     .onglets { display: flex; gap: 6px; margin-bottom: 12px; }
     .onglets button { flex: 1; padding: 12px 4px; border: 1px solid var(--bord); border-radius: 10px;
       background: var(--carte); color: var(--texte); font-size: 0.95rem; }
-    .onglets button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .onglets button[aria-selected="true"] { background: var(--accent-fort); border-color: var(--accent-fort); color: #fff; }
     .barre { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
     .barre .ligne { flex-wrap: nowrap; }
     .discret { color: var(--gris); font-size: 0.85rem; }
