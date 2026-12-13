@@ -133,3 +133,9 @@ test("le titre « Ajouts rapides » disparaît quand tous les ingrédients propo
   assert.match(lire("index.html"), /id="frigo-rapides-titre"/);
   assert.match(lire("ia.js"), /frigo-rapides-titre"\)\.hidden = rapides\.children\.length === 0/);
 });
+
+test("la consigne IA sépare bien nom et quantité des ingrédients (pas de doublon à l'affichage)", () => {
+  const serveur = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(serveur, /le champ « nom » contient seulement l'ingrédient/);
+  assert.match(serveur, /le champ « quantite » contient seulement la quantité/);
+});
