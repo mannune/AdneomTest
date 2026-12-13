@@ -1,0 +1,17 @@
+{
+  "name": "batchcooking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Batch cooking des mamans : application web et serveur local pour la génération par IA.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "zod": "^4.6.7"
+  }
+}
