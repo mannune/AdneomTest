@@ -79,6 +79,17 @@ Demande aux testeuses de **penser à voix haute** et de ne pas t'envoyer de capt
 9. Qu'est-ce qui t'a le plus gênée ou embrouillée ? *(texte libre)*
 10. Qu'est-ce qui te manque le plus ? *(texte libre)*
 
+### Créer le formulaire automatiquement (Google Forms)
+
+Google Forms n'importe pas de fichier : un script crée le formulaire en un clic.
+
+1. Connecte-toi à Google avec `tempo.maman.contact@gmail.com`.
+2. Ouvre https://script.google.com, puis **Nouveau projet**.
+3. Efface le code d'exemple, colle le contenu de `outils/creer-formulaire-avis.gs`, puis enregistre (💾).
+4. Clique sur **Exécuter** (fonction `creerFormulaireAvis`). Google demande l'autorisation : **Examiner les autorisations**, choisis ton compte, **Paramètres avancés**, puis **Accéder à … (non sécurisé)**, puis **Autoriser**. C'est ton propre script, ce message est normal.
+5. Ouvre **Journal d'exécution** (en bas) : le lien à envoyer aux testeuses y est affiché.
+6. Les réponses arrivent dans l'onglet **Réponses** du formulaire (Drive, « Mon avis sur Tempo Maman »).
+
 ## 6. Suivre les retours (tableau à copier dans un tableur)
 
 | Date | Testeuse (initiales) | Téléphone | Ce qui s'est passé | Gravité (bloquant / gênant / confort) | Idée d'amélioration | Priorité janvier (1 à 3) |
