@@ -9,12 +9,12 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <style>
     :root {
-      --fond: #fdf8f4; --carte: #ffffff; --texte: #2d2a32; --accent: #e07a5f; --accent-fort: #bf5035;
+      --fond: #fdf8f4; --carte: #ffffff; --texte: #2d2a32; --accent: #e07a5f; --accent-fort: #bf5035; --lien: #bf5035;
       --accent-doux: #f4d9cf; --vert: #3d8b5f; --gris: #6b6670; --bord: #eadfd8; --erreur: #b3261e;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --fond: #1f1c22; --carte: #2a262e; --texte: #f3eef0; --accent: #f09a82;
+        --fond: #1f1c22; --carte: #2a262e; --texte: #f3eef0; --accent: #f09a82; --lien: #f09a82;
         --accent-doux: #3a2f2c; --vert: #6cc08f; --gris: #aaa3ad; --bord: #3d3740; --erreur: #f2b8b5;
       }
     }
@@ -57,6 +57,7 @@
     .stepper output { min-width: 1.5em; text-align: center; font-size: 1.2rem; font-weight: 600; }
     .stepper button { width: 44px; height: 44px; font-size: 1.3rem; }
     .personne { border: 1px solid var(--bord); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--fond); }
+    .discret a, footer a { color: var(--lien); }
     .personne label { margin-top: 8px; }
     details.personne > summary.entete-personne { list-style: none; cursor: pointer; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 24px; }
     details.personne > summary.entete-personne::-webkit-details-marker { display: none; }
