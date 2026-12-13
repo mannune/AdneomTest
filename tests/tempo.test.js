@@ -139,3 +139,8 @@ test("la consigne IA sépare bien nom et quantité des ingrédients (pas de doub
   assert.match(serveur, /le champ « nom » contient seulement l.ingrédient/i);
   assert.match(serveur, /le champ « quantite » contient seulement la quantité/i);
 });
+
+test("la consigne IA demande l'accord au singulier pour la quantité 1", () => {
+  const serveur = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(serveur, /« 1 oignon »/);
+});
