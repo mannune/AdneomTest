@@ -57,7 +57,8 @@ test("la page vie privée dit l'essentiel : stockage local, prénoms jamais envo
 
 test("le lien « Donner mon avis » n'apparaît que si une adresse https est renseignée", () => {
   const config = lire("config.js");
-  assert.match(config, /avisUrl: ""/, "aucune adresse par défaut");
+  assert.match(config, /avisUrl: ("|"https:\/\/docs\.google\.com\/forms\/d\/[\w-]+\/viewform")/, "vide, ou un formulaire Google public (viewform, pas edit)");
+  assert.ok(!/forms\/d\/[\w-]+\/edit/.test(config), "ne jamais publier le lien de modification");
   const js = lire("ia.js");
   assert.match(js, /\^https:/);
   assert.match(lire("index.html"), /id="lien-avis"[^>]*hidden/);
